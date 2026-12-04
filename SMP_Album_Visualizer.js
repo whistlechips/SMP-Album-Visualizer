@@ -1,6 +1,6 @@
 /*
     SMP Album Visualizer - Spider Monkey Panel
-    Release version 159.6
+    Release version 159.8
 
     Target:
       foobar2000 1.6.x 32-bit
@@ -35,7 +35,7 @@ const DEBUG_LOGGING = false;
 
 window.DefineScript('SMP Album Visualizer', {
     author: 'SMP Album Visualizer Project',
-    version: '159.6',
+    version: '159.8',
     features: {
         grab_focus: true
     }
@@ -1036,7 +1036,7 @@ function evaluateTrackTooltip(handle) {
 function reportTrackTooltipError(error) {
     if (trackTooltipErrorReported) return;
     trackTooltipErrorReported = true;
-    console.log('SMP Album Visualizer v159.6 tooltip error: ' + error);
+    console.log('SMP Album Visualizer v159.8 tooltip error: ' + error);
 }
 
 function plainTrackTooltipText(text) {
@@ -2732,10 +2732,9 @@ function scheduleFontScaleSave(propertyKey, value) {
     debugLog('Font property SAVE SCHEDULE: ' + propertyNames[propertyKey] + ' = ' + value);
 
     fontScaleSaveTimer = window.SetTimeout(function () {
-        fontScaleSaveTimer = null;
-        debugLog('Font property SAVE BEGIN: ' + propertyNames[propertyKey] + ' = ' + P[propertyKey]);
-        window.SetProperty(propertyNames[propertyKey], String(P[propertyKey]));
-        debugLog('Font property SAVE END: ' + propertyNames[propertyKey]);
+        // Save every scale: a later wheel event may have switched targets
+        // while this shared debounce timer was still pending.
+        flushFontScaleSave();
     }, FONT_SCALE_SAVE_DELAY);
 }
 
@@ -2759,10 +2758,8 @@ function getArtistMaxScale() {
         2.80
     );
 
-    // Artist and Album share one scale. The Artist font has the controlling
-    // practical ceiling for this shared control. The Album font retains its
-    // existing 36 px draw-time ceiling, but it must not prevent the Artist
-    // font from scaling further.
+    // Artist and Album have independent controls. Use only the Artist font's
+    // practical ceiling here; Album retains its own 36 px draw-time ceiling.
     const artistMaxScale = 52 / (17.5 * panelScale);
 
     return Math.min(
@@ -2804,9 +2801,7 @@ function adjustFontScale(propertyKey, delta) {
         // The Track font itself is capped at 30 px. Because Subtitle
         // follows this same scale, the shared scale must stop when the
         // Track font reaches that cap.
-        albumScale = clamp(albumScale, FONT_SCALE_MIN, Math.min(FONT_SCALE_MAX, 36 / (13.0 * panelScale)));
-
-    const trackMaxScale = 30 / (11.0 * panelScale);
+        const trackMaxScale = 30 / (11.0 * panelScale);
 
         maxScale = Math.min(
             FONT_SCALE_MAX,
@@ -3136,9 +3131,22 @@ const HELP = {
                 'current EQ/frequency timer default is 40 ms, artwork corner radius ' +
                 'default is 0.04, and Background overlay animation is disabled by ' +
                 'default. Hold Ctrl and rotate the mouse wheel over Artist or Album ' +
-                'text to change both together by 0.1, or over Track or Subtitle text ' +
+                'text to change that font by 0.1, or over Track or Subtitle text ' +
                 'to change both together by 0.1. Subtitle text is sized internally at ' +
-                'one-half of the Track scale; the shared scale range is 0.5 through 2.0.'
+                'one-half of the Track scale; the shared scale range is 0.5 through 2.0. ' +
+                'Font adjustments are saved after a short delay, including when you ' +
+                'switch text areas quickly, or immediately before a script unload.'
+        },
+        {
+            title: 'Dialogs and Animation',
+            text:
+                'Opening Panel properties or Configure temporarily holds panel ' +
+                'animations while music playback continues. Animation resumes ' +
+                'when focus returns to the panel. Saving settings may reload the ' +
+                'script and restore animation directly. If focus is not restored, ' +
+                'click empty panel space or choose Resume animations from the ' +
+                'panel context menu. The command appears only while held. Pending ' +
+                'font adjustments are saved before the dialog request.'
         },
         {
             title: 'Context Menu',
@@ -4070,6 +4078,7 @@ function playTrack(handle) {
 }
 
 function on_mouse_lbtn_up(x, y, mask) {
+    resumeDialogOnPanelClick();
     const L = getLayout();
 
     // Clicking the album artwork centers the current playing track
@@ -4155,134 +4164,103 @@ function runHelpLink(url) {
     }
 }
 
-function showPanelProperties() {
-    resetTrackTooltip();
-    // Stop floating-light repaints before any other Properties preparation.
-    // Remember whether the animation was active so it can resume afterward.
-    const resumeFloatingLights = !!floatingLightsTimer;
+let panelDialogTimer = null;
+let panelDialogActive = false;
+
+function queuePanelDialog(kind) {
+    if (panelDialogTimer !== null || panelDialogActive) return;
+    panelDialogTimer = window.SetTimeout(function () {
+        panelDialogTimer = null;
+        panelDialogActive = true;
+        try {
+            if (kind === 'Properties') showPanelProperties();
+            else showPanelConfigure();
+        } finally {
+            panelDialogActive = false;
+        }
+    }, 1);
+}
+
+// A native dialog request can return before its window appears. Hold
+// animation until focus returns to the panel or the user clicks the panel.
+let dialogAnimationHold = false;
+let dialogTooltipWasSuspended = false;
+let dialogPanelLostFocus = false;
+
+function holdPanelForDialog() {
+    if (!dialogAnimationHold) {
+        dialogTooltipWasSuspended = trackTooltipSuspended;
+        dialogAnimationHold = true;
+    }
+    dialogPanelLostFocus = false;
+    trackTooltipSuspended = true;
+    resetTrackTooltip(false);
+    stopFrequencyAnimation();
+    stopTrackIndicatorBlink();
+    stopBackgroundOverlayAnimation();
     stopFloatingLightsAnimation();
-
-    debugLog('Properties BEGIN: entering showPanelProperties()');
-
     if (fontRepaintTimer) {
-        debugLog('Properties PREP: clearing pending font repaint');
         window.ClearTimeout(fontRepaintTimer);
         fontRepaintTimer = null;
     }
+}
 
-    // Commit any pending wheel change before opening the Properties dialog.
-    // This avoids a delayed write racing with edits made inside the dialog.
-    flushFontScaleSave();
-
-    // Stop panel animation timers while an SMP modal dialog is active. This
-    // avoids timer/repaint re-entry during the dialog's nested message loop.
-    const resumeFrequency = !!frequencyTimer;
-    const resumeIndicator = !!trackIndicatorTimer;
-    const resumeBackgroundOverlay = !!backgroundOverlayTimer;
-
-    stopFrequencyAnimation();
-    stopTrackIndicatorBlink();
-    stopBackgroundOverlayAnimation();
-
-    debugLog('Properties CALL: window.ShowProperties()');
-
-    try {
-        withTrackTooltipSuspended(function () {
-            window.ShowProperties();
-        });
-        debugLog('Properties RETURN: window.ShowProperties() returned normally');
-    } catch (e) {
-        debugLog('Properties ERROR: ' + e);
-        // Keep the menu harmless if the dialog cannot be opened.
-    }
-
-    // ShowProperties() returns after the modal dialog closes. Re-read the
-    // values changed there so Apply/OK changes take effect without requiring
-    // a panel reload.
+function resumePanelAfterDialog() {
+    if (!dialogAnimationHold) return;
+    // Resume only on observed panel return, an explicit panel click, or
+    // the fallback menu command; native request return alone is insufficient.
     syncFontScalesFromProperties();
     syncFloatingLightProperties();
     syncTrackTooltipFormat();
-    debugLog('Properties SYNC: returned from Properties and synchronized font scales; trackScale=' + P.trackScale + ', artistScale=' + P.artistScale);
-
-    if (resumeIndicator && fb.IsPlaying && !fb.IsPaused) {
+    trackTooltipSuspended = dialogTooltipWasSuspended;
+    dialogAnimationHold = false;
+    dialogPanelLostFocus = false;
+    if (fb.IsPlaying && !fb.IsPaused) {
         startTrackIndicatorBlink();
+        if (P.showFrequencyBars) startFrequencyAnimation();
+        if (P.animateBackgroundOverlay) startBackgroundOverlayAnimation();
+        if (P.enableFloatingLights) startFloatingLightsAnimation();
     }
+    requestFontRepaint('return to panel after dialog');
+}
 
-    if (resumeFrequency && P.showFrequencyBars && fb.IsPlaying && !fb.IsPaused) {
-        startFrequencyAnimation();
+function requestPanelDialog(kind) {
+    holdPanelForDialog();
+    flushFontScaleSave();
+    try {
+        if (kind === 'Properties') window.ShowProperties();
+        else window.ShowConfigureV2();
+    } catch (e) {
+        debugLog('Dialog request error: ' + e);
+        resumePanelAfterDialog();
     }
+}
 
-    if (resumeBackgroundOverlay && P.animateBackgroundOverlay && fb.IsPlaying && !fb.IsPaused) {
-        startBackgroundOverlayAnimation();
+function on_focus(isFocused) {
+    if (!dialogAnimationHold) return;
+    if (!isFocused) {
+        dialogPanelLostFocus = true;
+        return;
     }
-
-    if (resumeFloatingLights && P.enableFloatingLights && fb.IsPlaying && !fb.IsPaused) {
-        startFloatingLightsAnimation();
+    // Require a focus loss observed after requesting the dialog. Ignore
+    // focus notifications from the menu that preceded the dialog request.
+    if (dialogPanelLostFocus && !panelDialogActive && panelDialogTimer === null) {
+        resumePanelAfterDialog();
     }
+}
 
-    // Do not force a synchronous full-panel repaint here. The modal dialog
-    // has just returned through a nested Windows message loop, and a forced
-    // repaint at this point can interact badly with SMP/foobar2000 UI
-    // processing after repeated font-scale changes. Normal invalidation will
-    // repaint the panel as needed.
-    debugLog('Properties REPAINT: skipped post-dialog window.Repaint()');
-    debugLog('Properties END: leaving showPanelProperties()');
+function resumeDialogOnPanelClick() {
+    if (dialogAnimationHold && !panelDialogActive && panelDialogTimer === null) {
+        resumePanelAfterDialog();
+    }
+}
+
+function showPanelProperties() {
+    requestPanelDialog('Properties');
 }
 
 function showPanelConfigure() {
-    resetTrackTooltip();
-    debugLog('Configure BEGIN: entering showPanelConfigure()');
-
-    // Commit any pending wheel change before opening the Configure dialog.
-    flushFontScaleSave();
-
-    const resumeFrequency = !!frequencyTimer;
-    const resumeIndicator = !!trackIndicatorTimer;
-    const resumeBackgroundOverlay = !!backgroundOverlayTimer;
-    const resumeFloatingLights = !!floatingLightsTimer;
-
-    stopFrequencyAnimation();
-    stopTrackIndicatorBlink();
-    stopBackgroundOverlayAnimation();
-    stopFloatingLightsAnimation();
-
-    debugLog('Configure CALL: window.ShowConfigureV2()');
-
-    try {
-        withTrackTooltipSuspended(function () {
-            window.ShowConfigureV2();
-        });
-        debugLog('Configure RETURN: window.ShowConfigureV2() returned normally');
-    } catch (e) {
-        debugLog('Configure ERROR: ' + e);
-        // Keep the menu harmless if the dialog cannot be opened.
-    }
-
-    syncFontScalesFromProperties();
-    syncFloatingLightProperties();
-    syncTrackTooltipFormat();
-    debugLog('Configure SYNC: returned from Configure and synchronized font scales; trackScale=' + P.trackScale + ', artistScale=' + P.artistScale);
-
-    if (resumeIndicator && fb.IsPlaying && !fb.IsPaused) {
-        startTrackIndicatorBlink();
-    }
-
-    if (resumeFrequency && P.showFrequencyBars && fb.IsPlaying && !fb.IsPaused) {
-        startFrequencyAnimation();
-    }
-
-    if (resumeBackgroundOverlay && P.animateBackgroundOverlay && fb.IsPlaying && !fb.IsPaused) {
-        startBackgroundOverlayAnimation();
-    }
-
-    if (resumeFloatingLights && P.enableFloatingLights && fb.IsPlaying && !fb.IsPaused) {
-        startFloatingLightsAnimation();
-    }
-
-    // See showPanelProperties(): avoid a synchronous full-panel repaint
-    // immediately after returning from the SMP modal configuration dialog.
-    debugLog('Configure REPAINT: skipped post-dialog window.Repaint()');
-    debugLog('Configure END: leaving showPanelConfigure()');
+    requestPanelDialog('Configure');
 }
 
 function showHelpMenu(x, y, flags) {
@@ -4337,6 +4315,10 @@ function showHelpMenu(x, y, flags) {
         'Configure...'
     );
 
+    if (dialogAnimationHold) {
+        menu.AppendMenuItem(MF_STRING, 6, 'Resume animations');
+    }
+
     popupMenuActive = true;
     debugLog('Help menu BEGIN: TrackPopupMenu()');
 
@@ -4381,16 +4363,15 @@ function showHelpMenu(x, y, flags) {
             break;
 
         case 4:
-            // TrackPopupMenu has already returned here, so open the modal
-            // dialog directly. The helper stops animation timers while the
-            // dialog is active and synchronizes edited font-scale values when
-            // it closes.
-            showPanelProperties();
+            queuePanelDialog('Properties');
             break;
 
         case 5:
-            // Use the current SMP configuration dialog.
-            showPanelConfigure();
+            queuePanelDialog('Configure');
+            break;
+
+        case 6:
+            resumePanelAfterDialog();
             break;
 
         default:
@@ -4537,6 +4518,7 @@ function drawFloatingLights(gr, width, height) {
 }
 
 function updateFloatingLights() {
+    if (dialogAnimationHold) return;
     if (!P.enableFloatingLights || !floatingLightsTimer) return;
     if (!fb.IsPlaying || fb.IsPaused) {
         stopFloatingLightsAnimation();
@@ -4579,6 +4561,7 @@ function updateFloatingLights() {
 }
 
 function startFloatingLightsAnimation() {
+    if (dialogAnimationHold) return;
     if (!P.enableFloatingLights || floatingLightsTimer || 
         !fb.IsPlaying || fb.IsPaused) return;
     floatingLightsTimer = window.SetInterval(updateFloatingLights, floatingLightIntervalMs);
@@ -4617,6 +4600,7 @@ function getAnimatedBackgroundOverlay() {
 }
 
 function startBackgroundOverlayAnimation() {
+    if (dialogAnimationHold) return;
     if (
         !P.animateBackgroundOverlay ||
         backgroundOverlayTimer
@@ -4630,7 +4614,7 @@ function startBackgroundOverlayAnimation() {
 
     backgroundOverlayTimer = window.SetInterval(
         function () {
-            if (popupMenuActive) return;
+            if (popupMenuActive || dialogAnimationHold) return;
 
             if (!fb.IsPlaying || fb.IsPaused) {
                 backgroundOverlayPhase = 0;
@@ -4671,6 +4655,7 @@ function stopBackgroundOverlayAnimation() {
 // -----------------------------------------------------------------------------
 
 function startFrequencyAnimation() {
+    if (dialogAnimationHold) return;
     if (!P.showFrequencyBars || frequencyTimer) return;
 
     debugLog('Frequency animation START');
@@ -4685,7 +4670,7 @@ function startFrequencyAnimation() {
             // Popup menus run a nested Windows message loop. Avoid repainting
             // from animation timers while a menu is active; this prevents
             // menu interaction from competing with panel redraws.
-            if (popupMenuActive) return;
+            if (popupMenuActive || dialogAnimationHold) return;
 
             if (!fb.IsPlaying || fb.IsPaused) {
                 debugLog('Frequency timer detected playback inactive: IsPlaying=' + fb.IsPlaying + ' IsPaused=' + fb.IsPaused);
@@ -4760,13 +4745,14 @@ function stopFrequencyAnimation() {
 // -----------------------------------------------------------------------------
 
 function startTrackIndicatorBlink() {
+    if (dialogAnimationHold) return;
     if (trackIndicatorTimer) return;
 
     debugLog('Track indicator timer START');
 
     trackIndicatorTimer = window.SetInterval(
         function () {
-            if (popupMenuActive) return;
+            if (popupMenuActive || dialogAnimationHold) return;
 
             // Do not merely stop toggling: terminate the timer itself when
             // playback is no longer active. This prevents a stale timer from
@@ -4883,13 +4869,13 @@ function on_metadb_changed(handleList) {
 }
 
 function on_script_unload() {
+    if (panelDialogTimer !== null) {
+        window.ClearTimeout(panelDialogTimer);
+        panelDialogTimer = null;
+    }
     resetTrackTooltip(false);
     clearTranslucentTextCache();
-    if (fontScaleSaveTimer) {
-        window.ClearTimeout(fontScaleSaveTimer);
-        fontScaleSaveTimer = null;
-    }
-
+    flushFontScaleSave();
 
     stopTrackIndicatorBlink();
     stopFrequencyAnimation();

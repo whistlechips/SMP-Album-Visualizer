@@ -1,7 +1,7 @@
 # SMP Album Visualizer for foobar2000
 
-**Current script version: v159.6**  
-**Documentation updated: November 23, 2026**  
+**Current script version: v159.8**  
+**Documentation updated: December 4, 2026**  
 **Target: foobar2000 1.6.x (32-bit) / Spider Monkey Panel 1.6.1**
 
 An album-focused Spider Monkey Panel script combining album artwork, a track list, artist/album information, playback indicators, configurable metadata tooltips and optional visual effects.
@@ -10,7 +10,17 @@ See [SMP_Album_Visualizer.md](SMP_Album_Visualizer.md) for the complete configur
 
 <img width="1020" height="558" alt="image" src="https://github.com/user-attachments/assets/ea2090d1-f2b6-4d1f-bcb2-765e830b961c" />
 
-## What's new in v159.6
+## What's new in v159.8
+
+- **Responsive dialogs during playback.** Opening **Panel properties...** or **Configure...** holds this panel's animations while music continues playing. Animations resume when focus returns; saving settings may reload the script and restore animation directly.
+- **Track/Subtitle font resizing fixed.** Ctrl + wheel over the track list no longer crashes with `albumScale is not defined`.
+- **Reliable font-size saving.** Rapid changes across Artist, Album and Track/Subtitle retain all pending scales. Changes are saved after a short delay and flushed before dialog requests or script unload.
+- **Recovery after Cancel.** Focus return restores animations automatically. A click on empty panel space or the conditional **Resume animations** menu command provides a fallback.
+- **Release cleanup.** Temporary timing logs and diagnostic menu labels have been removed, and built-in Help has been updated.
+
+Artist and Album have independent font controls. Track and Subtitle resize together. These fixes retain the tooltip-format feature introduced in v159.6.
+
+## Tooltip formatting introduced in v159.6
 
 **`FORMATS | Track tooltip format`** lets the tooltip show additional tags independently of the track title and subtitle.
 
@@ -49,15 +59,15 @@ The JavaScript is self-contained. Compatibility with other foobar2000/SMP versio
 ## Installation or upgrade
 
 1. Back up your current script and customized panel settings.
-2. Extract the script release ZIP containing `SMP_Album_Visualizer.js`.
+2. Extract the v159.8 script release ZIP containing `SMP_Album_Visualizer_v159.8.js` (or obtain the same version under the canonical filename `SMP_Album_Visualizer.js`).
 3. Add a Spider Monkey Panel to the foobar2000 layout if needed.
 4. Open **Configure...** by right-clicking outside the track list.
-5. Replace the entire editor contents with the v159.6 script and apply/save. If the panel loads a script file, select the extracted JS file through that existing configuration instead.
+5. Replace the entire editor contents with the v159.8 script and apply/save. If the panel loads a script file, select the extracted JS file through that existing configuration instead.
 6. Start playback to populate the album view.
 
-Existing saved Properties remain. The new tooltip Property receives its default only when first created. A repository using `SMP_Album_Visualizer.js` as its canonical source filename can retain that name while using the v159.6 contents and declared version.
+Existing saved Properties remain. The new tooltip Property receives its default only when first created. A repository using `SMP_Album_Visualizer.js` as its canonical source filename can retain that name while using the v159.8 contents and declared version. Check the script header or declared version when upgrading.
 
-**This documentation ZIP contains `Readme.md`, `SMP_Album_Visualizer.md` and `CHANGELOG.md` only.** It accompanies the v159.6 script release and does not contain the JavaScript.
+The v159.8 script release ZIP includes the JavaScript, installation notes and standalone Help. A separate documentation archive may contain Markdown files only; check its contents before installing.
 
 ## Configure the tooltip
 
@@ -92,10 +102,25 @@ The box wraps at up to 600 pixels and stays inside the panel. Very long text is 
 | Double-click a track | Play it. |
 | Left-click artwork | Center the playing track, subject to the centering setting. |
 | Mouse wheel | Scroll the album track list. |
-| Ctrl + wheel over Artist/Album | Adjust the paired header font scales. |
-| Ctrl + wheel over Track/Subtitle | Adjust track/subtitle sizing. |
+| Ctrl + wheel over Artist | Adjust the Artist font scale independently. |
+| Ctrl + wheel over Album | Adjust the Album font scale independently. |
+| Ctrl + wheel over Track/Subtitle | Adjust Track and Subtitle sizing together. |
 | Right-click a track | Open its foobar2000 context menu. |
 | Right-click elsewhere | Open Help / Resources and panel commands. |
+| Return focus after a panel dialog | Resume held animations; if needed, left-click empty panel space. |
+| Resume animations (shown only while held) | Restore animation when focus does not return automatically. |
+
+Font adjustments use 0.1 scale steps within the existing 0.5–2.0 range, subject to panel-dependent font-size limits. Subtitle text uses half the Track scale. Artist and Album retain separate saved values.
+
+## Dialogs and animation
+
+Use **Panel properties...** or **Configure...** from this panel's context menu. Pending font adjustments are saved before the dialog request. The animation hold covers frequency bars, current-track blinking, the dark overlay and Floating Lights; tooltip activity is also suspended. It affects this panel, not audio playback or other panels.
+
+The script does not treat the native dialog request returning as proof that the window closed. It retains the hold until focus returns after an observed focus loss, or the user clicks the panel. **Cancel** normally restores animation immediately through focus return. **OK/Apply** may reload the script and restore it through initialization.
+
+If animation remains stopped after closing a dialog, left-click empty panel space or choose **Resume animations** from the panel context menu. The command appears only while animations are held. Use empty space to avoid triggering the artwork's existing centering action. Paused or stopped audio remains paused or stopped.
+
+Focus/input is a return-to-panel signal, not a native dialog-closed notification. If a modeless dialog permits returning to the panel while still open, that return can resume animation.
 
 ## Configuration
 
@@ -132,7 +157,7 @@ Saved values take precedence over defaults. Color Properties use `R,G,B,A`, with
 
 The Media Library is preferred for album membership; the active playlist is used when the library is unavailable or empty. Album matching tries Album Artist + Album, then Artist + Album, then Album-only, and retains the playing handle when needed.
 
-The blurred background comes from artwork. Overlay animation varies drawing alpha while leaving the saved overlay value unchanged. Floating Lights are drawn over the wallpaper and behind artwork/text. These animations are gated by playback state and suspended around relevant modal dialogs.
+The blurred background comes from artwork. Overlay animation varies drawing alpha while leaving the saved overlay value unchanged. Floating Lights are drawn over the wallpaper and behind artwork/text. These animations are gated by playback state and held during panel Properties/Configure requests as described above.
 
 ## Help and troubleshooting
 
@@ -142,21 +167,24 @@ If no tooltip appears, check that its Property is nonblank and the hovered track
 
 ## Verification status
 
-JavaScript syntax and mock-host regression checks passed for v159.6. These checks cover the new Property, caching, hovered-track selection, error handling, dialog synchronization and the existing overlay/mouse interactions. They do not replace Windows/foobar2000 runtime testing.
+JavaScript syntax, ZIP integrity and mock-host regression checks passed for v159.8. Checks cover Track/Subtitle resizing, independent header controls, rapid font-target changes and persistence, size limits, queued dialog requests, saving before opening, holding animations after the native request returns, focus-based resume, the click fallback, paused playback and cancellation of queued requests on unload.
 
-Panel-drawn tooltip display was confirmed working in v159.5. Extended runtime testing of v159.6 is pending before GitHub publication.
+Runtime testing on foobar2000 1.6.x with Spider Monkey Panel 1.6.1 confirmed that the tested dialog handling removes the reported opening delay during playback: audio continues, animations pause while dialogs are open and resume immediately on **Cancel**. Saving settings that reload the script also restores animation. The v159.8 release retains this tested behavior and removes diagnostic logging.
+
+These focused checks do not establish compatibility with other foobar2000/SMP versions or replace a full Windows regression pass. Panel-drawn tooltip display was confirmed in earlier testing.
 
 ## Documentation and maintenance
 
-- [Readme.md](Readme.md): overview, installation and common controls.
+- [README.md](README.md): overview, installation, common controls and v159.8 dialog behavior.
 - [SMP_Album_Visualizer.md](SMP_Album_Visualizer.md): complete property reference, tooltip formatting, technical behavior, limits and regression checklist.
-- [CHANGELOG.md](CHANGELOG.md): documented revision history through v159.6.
+- [CHANGELOG.md](CHANGELOG.md): revision history.
 - Repository `AUTHORS.md` and `THIRD_PARTY_NOTICES.md`: authorship, development provenance and third-party notices.
 
-Keep the source version, documentation and release archive naming synchronized. These documents describe **v159.6**; their November 23, 2026 refresh does not change the script version.
+This README describes **v159.8**. The companion technical reference and changelog may still describe v159.6 until separately updated; use this README and the v159.8 built-in Help for the latest font-saving and dialog behavior. Keep the source version, companion documentation and release archive naming synchronized when publishing.
 
 ## Provenance and license
 
 SMP Album Visualizer is an independent community script developed with assistance from OpenAI's ChatGPT during design, debugging, refactoring, documentation and test analysis.
 
 The project is licensed under the **MIT License**; see the repository's `LICENSE` file. Preserve the repository's `LICENSE`, `AUTHORS.md` and `THIRD_PARTY_NOTICES.md` files when preparing a release.
+
