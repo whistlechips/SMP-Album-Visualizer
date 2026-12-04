@@ -1,17 +1,17 @@
 # SMP Album Visualizer — Technical Reference
 
-**Current script version:** v159.6  
-**Versioned source:** `SMP_Album_Visualizer_v159.6.js`  
+**Current script version:** v159.8  
+**Versioned source:** `SMP_Album_Visualizer_v159.8.js`  
 **Target:** foobar2000 1.6.x (32-bit) / Spider Monkey Panel 1.6.1  
-**Documentation updated:** November 23, 2026
+**Documentation updated:** December 4, 2026
 
-This reference describes the v159.6 implementation. The JavaScript source remains authoritative. The companion [README.md](README.md) provides installation and a shorter overview.
+This reference describes the v159.8 implementation. The JavaScript source remains authoritative. The companion [README.md](README.md) provides installation and a shorter overview.
 
 ## Overview
 
 SMP Album Visualizer displays the current album using album artwork, a blurred artwork-derived background, an artist/album header, an album track list, current-track and hover indicators, optional subtitles, a track-count badge, eight simulated frequency bands, and optional background animations.
 
-Version 159.6 adds an independent title-format expression for track tooltips. Tooltips use the panel-drawn renderer introduced in v159.5, keeping their background and text in the same paint cycle as the animations. There is no seekbar or elapsed-time display.
+Version 159.8 fixes Track/Subtitle Ctrl + wheel resizing and preserves pending font-scale changes when switching text areas quickly. It also holds animations through asynchronous dialog requests and restores them when the panel regains focus. The independent tooltip-format expression introduced in v159.6 is retained. Tooltips use the panel-drawn renderer introduced in v159.5, keeping their background and text in the same paint cycle as the animations. There is no seekbar or elapsed-time display.
 
 ## Requirements and installation
 
@@ -24,10 +24,10 @@ The script is self-contained. It does not require an external Markdown viewer fo
 1. Back up the current script and any customized panel settings.
 2. Extract the script release ZIP.
 3. Open the panel's **Configure...** command by right-clicking outside the track list.
-4. Replace the entire existing script with `SMP_Album_Visualizer_v159.6.js`, then apply/save. For a panel configured to load a file, select the extracted file through that existing configuration.
+4. Replace the entire existing script with `SMP_Album_Visualizer_v159.8.js`, then apply/save. For a panel configured to load a file, select the extracted file through that existing configuration.
 5. Start playback to populate the album display.
 
-A repository may retain the canonical filename `SMP_Album_Visualizer.js`. If the versioned source is renamed for that purpose, its contents and declared version must still be v159.6. This documentation ZIP contains `README.md`, `SMP_Album_Visualizer.md` and `CHANGELOG.md` only; it does not replace the script release ZIP.
+A repository may retain the canonical filename `SMP_Album_Visualizer.js`. If the versioned source is renamed for that purpose, its contents and declared version must still be v159.8. The v159.8 script release ZIP includes the JavaScript, installation notes and standalone Help. A separate Markdown documentation archive does not replace that script release.
 
 ## Interaction
 
@@ -39,10 +39,22 @@ A repository may retain the canonical filename `SMP_Album_Visualizer.js`. If the
 | Right-click a track | Open the normal foobar2000 context menu for that track. |
 | Right-click elsewhere | Open Help / Resources and panel commands. |
 | Mouse wheel | Scroll by the configured mouse-wheel row count. |
-| Ctrl + mouse wheel over Artist/Album | Adjust the paired header font scales by 0.1. |
-| Ctrl + mouse wheel over Track/Subtitle | Adjust the track/subtitle font scale by 0.1. |
+| Ctrl + mouse wheel over Artist | Adjust the Artist font scale independently by 0.1. |
+| Ctrl + mouse wheel over Album | Adjust the Album font scale independently by 0.1. |
+| Ctrl + mouse wheel over Track/Subtitle | Adjust Track and Subtitle together through the Track scale by 0.1. |
+| Return focus after a panel dialog | Resume held animation after an observed focus loss. |
+| Left-click empty panel space after a dialog | Resume held animation if focus did not return automatically. |
+| Resume animations (conditional panel command) | Restore animation manually while the dialog hold is active. |
 
-Font-size ceilings can limit the effective scale. Font-scale writes use a short debounce, avoiding a Property write on every wheel event.
+Font-size ceilings can limit the effective scale. Font-scale writes use a 250 ms debounce, avoiding a Property write on every wheel event. A save commits all three current scale values, so switching targets during that interval does not discard an earlier target's pending change. Pending changes are flushed before Properties/Configure requests and script unload.
+
+### Font sizing and limits
+
+Artist and Album have independent saved scales. Track and Subtitle share the Track scale; the Subtitle scale is derived internally as half that value. There is no separate Subtitle scale Property.
+
+Ctrl + wheel uses 0.1 scale steps with a nominal 0.5–2.0 range. Panel-dependent drawing limits can reduce the effective maximum: Artist is capped at 52 pixels, Album at 36 pixels and Track at 30 pixels. The shared Track/Subtitle control stops at the Track ceiling. At a limit, an unchanged adjustment does not rebuild fonts, schedule a save or request a repaint. Ordinary wheel scrolling remains separate.
+
+The v159.7 correction removed an unrelated, undefined `albumScale` reference from the Track adjustment branch. v159.8 retains that correction.
 
 ## Properties and source defaults
 
@@ -146,7 +158,7 @@ Names below include their exact category prefixes. Defaults apply when the relev
 
 The source default for `BACKGROUND | Animate dark overlay` is **true**. Existing installations keep their saved value. The default frequency update interval is **40 ms**; the implementation clamps its actual interval to at least **30 ms** and throttles the animation's repaint requests separately.
 
-`TEXT | Album font scale` and `TEXT | Artist font scale` are separate saved Properties. Ctrl + wheel provides paired adjustment. Subtitle scale is derived internally at one-half of the track scale; there is no separate subtitle-scale Property in this version. The shared wheel-control range is nominally 0.5 through 2.0, with font-size ceilings affecting the effective maximum.
+`TEXT | Album font scale` and `TEXT | Artist font scale` are separate saved Properties and are adjusted independently by Ctrl + wheel. Track and Subtitle share the Track control. See [Font sizing and limits](#font-sizing-and-limits) for scale steps, persistence and drawing limits.
 
 ## Title formatting
 
@@ -201,7 +213,7 @@ Use optional sections around fields that may be absent. The script does not remo
 3. Close Properties with **OK**.
 4. Move onto a track row and pause briefly.
 
-The new expression is read and compiled after Properties closes; restarting foobar2000 is unnecessary. The Configure dialog's return path also synchronizes this Property. Other Properties retain their existing update behavior; this does not promise live synchronization for every setting.
+The expression is read and compiled during script initialization or when the panel resumes after the dialog. A settings save may reload the script. If the same script remains running, focus return, a panel click or the fallback Resume animations command synchronizes the saved font scales, Floating Lights numeric settings and tooltip format before animation resumes. Restarting foobar2000 is unnecessary. The native dialog request returning does not itself trigger synchronization. Other Properties retain their existing update behavior; this does not promise live synchronization for every setting.
 
 #### Tooltip rendering and limits
 
@@ -232,7 +244,7 @@ Color Properties use comma-separated `R,G,B,A` byte values, each from 0 to 255. 
 
 ## Floating Lights
 
-Floating Lights appear over the blurred wallpaper and behind artwork and text. Source defaults are enabled, 60 particles, brightness 3 and size 0.4. They animate during active playback and stop when playback is paused/stopped or Properties/Configure dialogs are open, resuming when appropriate.
+Floating Lights appear over the blurred wallpaper and behind artwork and text. Source defaults are enabled, 60 particles, brightness 3 and size 0.4. They animate during active playback and stop when playback is paused/stopped or the Properties/Configure animation hold is active, resuming as described below.
 
 Particle accents are derived from artwork. Selected accents whose strongest RGB channel is below 178 are proportionally brightened to that floor; brighter selections remain unchanged. The adjustment occurs when choosing the accent. Warm-neutral sparks, randomized horizontal drift and occasional stronger sideways changes provide variation.
 
@@ -240,7 +252,25 @@ Particle accents are derived from artwork. Selected accents whose strongest RGB 
 
 The eight frequency bands are a **simulated RTA-style effect**, not FFT or PCM analysis. Motion is slower in the bass and faster toward the treble. Frequency state advances through the animation timer, not through painting. Playback state gates the effect; pause/stop freezes the bars. The timer and limited/throttled repaint requests are separate concerns.
 
-The current-track indicator includes a bright leading edge that blinks during active playback and remains visible when inactive. Animation timers are stopped during relevant modal dialogs and script unload.
+The current-track indicator includes a bright leading edge that blinks during active playback and remains visible when inactive. Animation timers are stopped during the panel-dialog hold and script unload.
+
+## Properties/Configure lifecycle and animation hold
+
+The SMP native dialog methods can return before their windows appear. Their return must not be treated as a dialog-closed notification. Earlier handling restarted playback animations immediately after that return and was associated with a long dialog-opening delay during playback.
+
+v159.8 uses this sequence:
+
+1. Queue the selected Properties/Configure command with a 1 ms timeout, allowing the right-click/menu callback to finish. The timeout is a scheduling boundary; actual dispatch can take longer.
+2. Set the dialog animation hold, suspend/reset tooltips, stop frequency bars, current-track blinking, background overlay animation and Floating Lights, and cancel a pending font repaint.
+3. Flush pending font scales, then request the native dialog.
+4. Retain the hold after the native request returns. Animation-start functions and timer callbacks check the hold, so playback events cannot restart these timers while it is active.
+5. Resume after panel focus returns following an observed focus loss. Re-read font scales, Floating Lights numeric settings and the tooltip format, clear the hold, and restart enabled animations only if playback is active and not paused.
+
+A left click on the panel provides a fallback if SMP does not deliver the expected focus sequence. The conditional **Resume animations** menu command provides the same recovery. Use empty panel space to avoid triggering an existing artwork or track action. The fallback command disappears once the hold clears. A settings save that reloads the script restores animation through initialization.
+
+Audio playback is never paused or resumed by this handling. The hold applies to this panel's animation timers and tooltip activity, not to other panels, metadata callbacks or every host-requested redraw. Paused/stopped audio remains paused/stopped when the hold clears. Unload cancels a queued dialog request and flushes pending font scales. A caught native-dialog request error releases the hold through the same recovery path.
+
+**Focus limitation:** the script detects a return to the panel, not native dialog closure itself. If a modeless dialog allows focusing or clicking the panel while still open, that return can resume animation. Moving the pointer over the panel alone is not the explicit click fallback.
 
 ## Help / Resources
 
@@ -250,29 +280,44 @@ Right-clicking outside the track list opens the custom menu. It includes:
 - Spider Monkey Panel Documentation, Title Formatting Reference and Query Syntax.
 - foobar2000 Homepage, Components, Wiki and Forums.
 - Reload, Open component folder, Panel properties... and Configure....
+- **Resume animations**, shown only while a dialog animation hold remains active.
 
-The built-in Help includes a **Track Tooltip Format** section. The external Markdown documents describe the same v159.6 behavior.
+The built-in Help includes **Track Tooltip Format** and **Dialogs and Animation** sections. This reference and the updated README describe v159.8.
 
 ## Validation and regression checks
 
-JavaScript syntax checks and mock-host checks passed for the v159.6 changes. The mock checks cover default/blank Properties, compilation reuse, hovered-handle evaluation, cached empty results, no repeated evaluation during animation repaints, metadata invalidation, format synchronization, exception containment, and recovery. The existing overlay checks cover delayed hover, repeated paints, wrapping, Unicode, bounded layout, cancellation and mouse controls.
+Release JavaScript syntax, ZIP integrity and mock-host regression checks passed for v159.8. Focused checks cover:
 
-These checks do not execute Windows GDI, Spider Monkey Panel or foobar2000's actual title-format parser. Panel-drawn tooltip display was confirmed working in v159.5. Extended runtime testing of v159.6 is pending before GitHub publication.
+- Track/Subtitle resizing without the undefined `albumScale` failure, independent Artist/Album controls, drawing ceilings and no-op input at limits.
+- Repeated wheel input, rapid target changes, delayed saves, flushing before dialogs/unload and retaining saved scales.
+- Deferred dialog dispatch, duplicate queued-request suppression, stopping animations before property writes, and pending repaint cancellation.
+- Holding animation after the native request returns; blocking animation-start attempts while held.
+- Focus-loss/gain resume, ignoring focus gain without a fresh observed loss, the panel-click fallback, avoiding resume during active request dispatch, paused playback behavior and queued-dialog cancellation on unload.
+
+Existing tooltip checks cover default/blank Properties, compilation reuse, hovered-handle evaluation, cached empty results, no repeated evaluation during animation repaints, metadata invalidation, format synchronization, exception containment and recovery. Earlier overlay checks cover delayed hover, repeated paints, wrapping, Unicode, bounded layout, cancellation and mouse controls.
+
+Runtime testing of the dialog-handling implementation on foobar2000 1.6.x / SMP 1.6.1 confirmed that the reported opening delay is absent during playback, audio continues while dialogs are open, animation stays held and resumes immediately on **Cancel**, and settings saves that reload the script restore animation. The v159.8 release retains that behavior and removes diagnostic timing output. Track/Subtitle resizing was also confirmed working after its crash fix.
+
+Mock-host checks do not execute Windows GDI, native dialogs or foobar2000's title-format parser. These focused runtime results do not replace a full Windows regression pass or establish compatibility with other versions.
 
 Suggested runtime checks:
 
-1. Hover a non-playing track and verify its own Artist, Genre, Date and Composer values.
-2. Change the tooltip expression, close Properties and verify the next hover uses it.
-3. Check custom/missing fields, line breaks, Unicode, long values and Various Artists albums.
-4. Clear the expression, reload, and verify it stays disabled; restore an expression and verify recovery.
-5. Test while playing, paused and stopped with the normal animations enabled.
-6. Check tooltip cleanup after leaving, scrolling, resizing, metadata changes and dialogs.
-7. Recheck Ctrl + wheel, artwork centering, double-click playback, menus and saved settings.
+1. Resize Artist and Album independently, then resize Track/Subtitle in both directions.
+2. Switch font targets quickly, wait briefly, reload and verify all sizes remain saved.
+3. Adjust a font and immediately open Properties/Configure during playback. Check prompt opening, continued audio, animation hold and recovery through Cancel and OK/Apply.
+4. Verify paused/stopped playback stays paused/stopped, and check the click/menu fallback if focus does not return.
+5. Hover a non-playing track and verify its own Artist, Genre, Date and Composer values.
+6. Edit the tooltip expression; verify custom/missing fields, line breaks, Unicode, long values and Various Artists albums after returning to the panel.
+7. Clear the expression, reload and verify it stays disabled; restore an expression and check recovery.
+8. Check tooltip cleanup after leaving, scrolling, resizing, metadata changes and dialogs.
+9. Recheck artwork centering, double-click playback, ordinary scrolling, menus and saved settings.
 
 ## Revision notes
 
 | Version | Relevant change |
 |---|---|
+| v159.8 | Hold animations through asynchronous Properties/Configure requests, automatic focus-based resume, click/menu fallback, release cleanup and updated Help. |
+| v159.7 | Fix Track/Subtitle Ctrl + wheel crash and pending font saves across rapid target changes or unload. |
 | v159.6 | Independent `FORMATS \| Track tooltip format`, hovered-track evaluation, caching, persistent blank disable, post-dialog synchronization and Help update. |
 | v159.5 | Tooltip background and text rendered within the panel to address intermittent native-window drawing problems during playback. |
 | v159.2–v159.4 | Initial native-tooltip implementation and subsequent display/activation corrections; superseded by the panel-drawn renderer. |
@@ -280,6 +325,7 @@ Suggested runtime checks:
 
 ## Maintenance and provenance
 
-Keep `README.md`, `SMP_Album_Visualizer.md`, the source header, the `window.DefineScript()` version and release ZIP naming synchronized. A documentation-only correction does not require changing the script version; these files document **v159.6** and were refreshed on November 23, 2026.
+Keep `README.md`, `SMP_Album_Visualizer.md`, the source header, the `window.DefineScript()` version and release ZIP naming synchronized. A documentation-only correction does not require changing the script version; these files document **v159.8** and were refreshed on December 4, 2026.
 
 The project is an independent community script developed with assistance from OpenAI's ChatGPT. Preserve the repository's existing `AUTHORS.md`, `THIRD_PARTY_NOTICES.md`, `CHANGELOG.md` and `LICENSE` files when preparing a release. The project is licensed under the MIT License; see the repository's `LICENSE` file.
+
