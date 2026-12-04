@@ -1,10 +1,68 @@
 # Changelog
 
-**Current script version:** v159.6  
-**Documentation updated:** November 23, 2026  
+**Current script version:** v159.8  
+**Documentation updated:** December 4, 2026  
 **Target:** foobar2000 1.6.x (32-bit) / Spider Monkey Panel 1.6.1
 
 This file records documented project changes in reverse version order. Entries for development revisions describe the outcome of each revision, including corrections superseded by later versions. The current implementation is documented in [SMP_Album_Visualizer.md](SMP_Album_Visualizer.md); installation and an overview are in [README.md](README.md).
+
+## Documentation update — December 4, 2026
+
+- Updated the README, technical reference and changelog to describe v159.8.
+- Corrected Artist and Album controls: each has its own Ctrl + wheel scale; Track and Subtitle share the Track scale.
+- Documented the 250 ms save debounce, saving all pending font targets, and flushing before dialog requests/unload.
+- Replaced the assumption that a native dialog request return means the dialog has closed with the tested hold/resume lifecycle.
+- Added focus-based recovery, click/menu fallbacks, runtime verification results, limitations and regression checks.
+- Retained the earlier version history. This documentation refresh does not change the script version.
+
+## v159.8 — Responsive panel dialogs during playback — December 3, 2026
+
+### Fixed
+
+- Addressed the prolonged Properties/Configure opening delay observed during active playback by retaining the animation hold after the native dialog request returns.
+- Stopped treating a quick return from `ShowProperties()` or `ShowConfigureV2()` as evidence that the dialog closed.
+- Prevented animation-start functions and timer callbacks from restarting held animations through playback events.
+
+### Changed
+
+- Deferred Properties/Configure dispatch until the right-click/menu callback returns.
+- Stopped all four panel animation timers and tooltip activity, canceled a pending font repaint, and flushed pending font-scale writes before requesting the dialog.
+- Retained the hold until focus returns after an observed focus loss, or the user clicks the panel. Saving settings may reload the script and restore animation through initialization.
+- Synchronized saved font scales, Floating Lights numeric settings and the tooltip format when the same script resumes after a dialog.
+- Restarted enabled animations only during active, unpaused playback. This handling does not pause or resume audio.
+- Retained the v159.7 Track/Subtitle resizing and font-persistence fixes.
+- Canceled queued dialog requests on unload.
+
+### Added
+
+- Added a panel-click fallback and a conditional **Resume animations** menu command for cases where focus does not return automatically.
+- Added the **Dialogs and Animation** section to built-in Help.
+
+### Release cleanup
+
+- Removed temporary diagnostic timing output and test-only labels.
+- Retained the tested behavior from v159.8-test3. Earlier test builds isolated the premature animation restart and established Cancel/reload recovery paths.
+
+### Validation
+
+- JavaScript syntax, ZIP integrity and focused mock-host regression checks passed.
+- Runtime testing confirmed prompt dialog opening during playback, continued audio, animation hold while dialogs are open and immediate animation resume on **Cancel**.
+- Settings saves that reload the script restored animation automatically.
+- Focus/input indicates a return to the panel, not a native dialog-closed event. Returning to an enabled panel while a modeless dialog remains open can resume animation.
+
+## v159.7 — Track/Subtitle resizing and font persistence
+
+### Fixed
+
+- Removed an unrelated, undefined `albumScale` statement from the Track resizing branch, fixing the `albumScale is not defined` crash when using Ctrl + wheel over Track/Subtitle.
+- Changed the shared 250 ms save callback to commit all three current font scales. Switching targets quickly no longer cancels an earlier target's pending save.
+- Flushed pending font scales before script unload instead of discarding the timeout. Existing Properties/Configure flush paths were retained.
+- Corrected Help wording to match the independent Artist and Album controls.
+
+### Validation and follow-up
+
+- Syntax, archive integrity and mock-host checks passed for resizing, hit testing, target switching, saved values, unload flush and size limits.
+- Runtime testing confirmed the resizing functionality worked, but found an extended dialog-opening delay during playback. That follow-up was addressed in v159.8.
 
 ## Documentation update — November 23, 2026
 
@@ -143,3 +201,4 @@ This file records documented project changes in reverse version order. Entries f
 - Improved GDI font resource lifetime.
 
 For revisions without a detailed entry here, consult the repository history. No undocumented release details have been inferred.
+
