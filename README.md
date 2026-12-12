@@ -1,7 +1,7 @@
 # SMP Album Visualizer for foobar2000
 
-**Current script version: v159.8**  
-**Documentation updated: December 4, 2026**  
+**Current script version: v159.9**  
+**Documentation updated: December 12, 2026**  
 **Target: foobar2000 1.6.x (32-bit) / Spider Monkey Panel 1.6.1**
 
 An album-focused Spider Monkey Panel script combining album artwork, a track list, artist/album information, playback indicators, configurable metadata tooltips and optional visual effects.
@@ -10,7 +10,18 @@ See [SMP_Album_Visualizer.md](SMP_Album_Visualizer.md) for the complete configur
 
 <img width="1020" height="558" alt="image" src="https://github.com/user-attachments/assets/ea2090d1-f2b6-4d1f-bcb2-765e830b961c" />
 
-## What's new in v159.8
+## What's new in v159.9
+
+- **Reuse metadata title-format results between repaints.** Recognized metadata expressions for album headings, track titles, subtitles and track numbers use cached results during repeated animation and mouse repaints. This includes the default colored track-title expression and its loved-track hearts.
+- **Compile formats only when they change.** Resizing compares the album-title and track-title format strings with the previously compiled strings and reuses unchanged compiled objects.
+- **Refresh text when its data changes.** Album/track updates, stop, pause/resume and metadata notifications clear cached results. Metadata notifications also refresh displayed non-playing album tracks.
+- **Keep dynamic formats live.** Expressions with unrecognized fields or functions bypass the new result cache. Playback-dependent expressions, unknown custom tags and functions such as `$rand()` or `$get()`/`$put()` retain their existing evaluation behavior. Radio streams and other non-file sources also bypass the cache.
+- **Bound cache memory and preserve fallbacks.** Each cached expression retains at most 512 file/subsong results. Empty values retain the caller's fallback, and failed evaluations are retried.
+- **No new settings.** Existing saved Properties, tooltip behavior, font controls, artwork, navigation and animation controls are retained. Built-in Help and the packaged technical reference describe the optimization.
+
+The benefit is fewer repeated title-format evaluations during repaints; no foobar2000 CPU-performance benchmark has been measured. See [Verification status](#verification-status) for the scope of completed checks.
+
+## Retained improvements from v159.8
 
 - **Responsive dialogs during playback.** Opening **Panel properties...** or **Configure...** holds this panel's animations while music continues playing. Animations resume when focus returns; saving settings may reload the script and restore animation directly.
 - **Track/Subtitle font resizing fixed.** Ctrl + wheel over the track list no longer crashes with `albumScale is not defined`.
@@ -45,6 +56,7 @@ The working panel-drawn tooltip renderer from v159.5 is retained. The tooltip's 
 - Track-list scrolling, current-track centering and double-click playback.
 - Ctrl + wheel font sizing and context-sensitive menus.
 - Built-in Help / Documentation and reusable artwork/font/background caches.
+- Bounded result caching for recognized metadata title-format expressions, with refreshes on track and metadata changes.
 
 The frequency display is simulated; it is not a true FFT/audio-spectrum analyzer. The panel has no seekbar or elapsed-time display.
 
@@ -59,15 +71,15 @@ The JavaScript is self-contained. Compatibility with other foobar2000/SMP versio
 ## Installation or upgrade
 
 1. Back up your current script and customized panel settings.
-2. Extract the v159.8 script release ZIP containing `SMP_Album_Visualizer_v159.8.js` (or obtain the same version under the canonical filename `SMP_Album_Visualizer.js`).
+2. Extract the v159.9 script release ZIP containing `SMP_Album_Visualizer_v159.9.js` (or obtain the same version under the canonical filename `SMP_Album_Visualizer.js`).
 3. Add a Spider Monkey Panel to the foobar2000 layout if needed.
 4. Open **Configure...** by right-clicking outside the track list.
-5. Replace the entire editor contents with the v159.8 script and apply/save. If the panel loads a script file, select the extracted JS file through that existing configuration instead.
+5. Replace the entire editor contents with the v159.9 script and apply/save. If the panel loads a script file, select the extracted JS file through that existing configuration instead.
 6. Start playback to populate the album view.
 
-Existing saved Properties remain. The new tooltip Property receives its default only when first created. A repository using `SMP_Album_Visualizer.js` as its canonical source filename can retain that name while using the v159.8 contents and declared version. Check the script header or declared version when upgrading.
+Existing saved Properties remain; v159.9 adds no new Properties. When upgrading from a version without the tooltip Property, that Property receives its default only when first created. A repository using `SMP_Album_Visualizer.js` as its canonical source filename can retain that name while using the v159.9 contents and declared version. Check the script header or declared version when upgrading; a matching filename alone does not establish the version.
 
-The v159.8 script release ZIP includes the JavaScript, installation notes and standalone Help. A separate documentation archive may contain Markdown files only; check its contents before installing.
+The v159.9 release ZIP includes the JavaScript, README, technical reference, version-specific changelog and a development regression runner in `tests/`. Help is built into the script. Node.js is needed only to run the development checks; it is not required by the panel. A separate documentation archive may contain Markdown files only; check its contents before installing.
 
 ## Configure the tooltip
 
@@ -153,6 +165,16 @@ Important source defaults:
 
 Saved values take precedence over defaults. Color Properties use `R,G,B,A`, with alpha 0 transparent and 255 opaque. Full defaults and formatting details are in [SMP_Album_Visualizer.md](SMP_Album_Visualizer.md).
 
+## Runtime title-format caching
+
+Caching is automatic and requires no additional Property. The panel still draws the current content on each repaint, while recognized metadata results are reused until invalidated.
+
+The conservative cache recognizes these fields: `%album artist%`, `%artist%`, `%album%`, `%date%`, `%title%`, `%tracknumber%`, `%discnumber%`, `%subtitle%`, `%genre%`, `%style%`, `%composer%`, `%lfm_loved%` and `%smp_loved%`. It also recognizes a limited set of pure formatting functions, including the conditionals and color functions used by the default track-title expression.
+
+Expressions outside that recognized set remain valid and continue through the existing live evaluation path. They do not need to be rewritten to use the panel. The new cache does not change how hovered-row tooltips are evaluated or cached.
+
+Results are keyed by file path and subsong, so cue-sheet subsongs remain distinct. Entries are cleared on album/track updates, stop, pause/resume and metadata notifications. Once an expression reaches its 512-entry limit, its entries are cleared before storing another result. Failed evaluations are not cached. A script reload discards all cached results.
+
 ## Album discovery and visual effects
 
 The Media Library is preferred for album membership; the active playlist is used when the library is unavailable or empty. Album matching tries Album Artist + Album, then Artist + Album, then Album-only, and retains the playing handle when needed.
@@ -167,24 +189,40 @@ If no tooltip appears, check that its Property is nonblank and the hovered track
 
 ## Verification status
 
-JavaScript syntax, ZIP integrity and mock-host regression checks passed for v159.8. Checks cover Track/Subtitle resizing, independent header controls, rapid font-target changes and persistence, size limits, queued dialog requests, saving before opening, holding animations after the native request returns, focus-based resume, the click fallback, paused playback and cancellation of queued requests on unload.
+### v159.9 automated checks
 
-Runtime testing on foobar2000 1.6.x with Spider Monkey Panel 1.6.1 confirmed that the tested dialog handling removes the reported opening delay during playback: audio continues, animations pause while dialogs are open and resume immediately on **Cancel**. Saving settings that reload the script also restores animation. The v159.8 release retains this tested behavior and removes diagnostic logging.
+JavaScript syntax, release ZIP integrity and mocked callback/API regression checks passed. The checks cover repeated repaint requests, metadata edits, cue subsongs, changing fallback strings, dynamic/unknown expressions, changing stream metadata, transient evaluation failures, bounded cache size, unchanged/changed format compilation and metadata notifications for non-playing album rows.
+
+In the repeated-request check, 1,001 requests for the same cached title required one underlying title-format evaluation. This verifies reuse in the test harness; it is not a measured Windows CPU-performance result.
+
+Actual v159.9 rendering and performance have not been verified inside foobar2000 1.6.x / Spider Monkey Panel 1.6.1. Before treating the update as fully runtime-tested, check:
+
+1. Headings, track numbers, colored titles, loved-track hearts and subtitles while animations run.
+2. Scrolling, tooltip display, current-track centering and double-click playback.
+3. Track/album changes, pause/resume, stop and retained stopped content.
+4. Metadata edits to both the current track and a displayed non-playing album track.
+5. Resizing, maximize/restore, Ctrl + wheel font controls and Properties/Configure hold/resume behavior.
+6. Cue subsongs, custom dynamic formats and changing radio-stream metadata, if used.
+
+### Earlier v159.8 verification retained
+
+JavaScript syntax, ZIP integrity and mock-host regression checks passed for v159.8. Checks covered Track/Subtitle resizing, independent header controls, rapid font-target changes and persistence, size limits, queued dialog requests, saving before opening, holding animations after the native request returns, focus-based resume, the click fallback, paused playback and cancellation of queued requests on unload.
+
+Runtime testing on foobar2000 1.6.x with Spider Monkey Panel 1.6.1 confirmed that the tested dialog handling removes the reported opening delay during playback: audio continues, animations pause while dialogs are open and resume immediately on **Cancel**. Saving settings that reload the script also restores animation. The v159.8 release retained this tested behavior and removed diagnostic logging; v159.9 retains the same dialog implementation.
 
 These focused checks do not establish compatibility with other foobar2000/SMP versions or replace a full Windows regression pass. Panel-drawn tooltip display was confirmed in earlier testing.
 
 ## Documentation and maintenance
 
-- [README.md](README.md): overview, installation, common controls and v159.8 dialog behavior.
+- [README.md](README.md): overview, installation, common controls, runtime title-format caching and dialog behavior.
 - [SMP_Album_Visualizer.md](SMP_Album_Visualizer.md): complete property reference, tooltip formatting, technical behavior, limits and regression checklist.
 - [CHANGELOG.md](CHANGELOG.md): revision history.
 - Repository `AUTHORS.md` and `THIRD_PARTY_NOTICES.md`: authorship, development provenance and third-party notices.
 
-This README describes **v159.8**. The companion technical reference and changelog may still describe v159.6 until separately updated; use this README and the v159.8 built-in Help for the latest font-saving and dialog behavior. Keep the source version, companion documentation and release archive naming synchronized when publishing.
+This README describes **v159.9**. At the December 12, 2026 review, the repository source, technical reference and changelog still declared v159.8. Publish this README alongside the matching v159.9 source and updated companion documentation. The v159.9 ZIP supplied with the update includes an updated technical reference and `CHANGELOG_v159.9.md`; incorporate that revision entry into the repository's `CHANGELOG.md` while preserving its existing history. Keep the canonical source filename if desired, but synchronize the declared script version, documentation and release archive contents.
 
 ## Provenance and license
 
 SMP Album Visualizer is an independent community script developed with assistance from OpenAI's ChatGPT during design, debugging, refactoring, documentation and test analysis.
 
 The project is licensed under the **MIT License**; see the repository's `LICENSE` file. Preserve the repository's `LICENSE`, `AUTHORS.md` and `THIRD_PARTY_NOTICES.md` files when preparing a release.
-

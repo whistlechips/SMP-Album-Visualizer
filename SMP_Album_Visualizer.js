@@ -1,6 +1,6 @@
 /*
     SMP Album Visualizer - Spider Monkey Panel
-    Release version 159.8
+    Release version 159.9
 
     Target:
       foobar2000 1.6.x 32-bit
@@ -35,7 +35,7 @@ const DEBUG_LOGGING = false;
 
 window.DefineScript('SMP Album Visualizer', {
     author: 'SMP Album Visualizer Project',
-    version: '159.8',
+    version: '159.9',
     features: {
         grab_focus: true
     }
@@ -105,18 +105,62 @@ function escapeQueryValue(s) {
     return String(s || '').replace(/"/g, '""');
 }
 
+// Cache only explicitly recognized metadata expressions. Unknown fields and
+// functions (including playback state, $rand and $get/$put) stay live.
+const titleFormatResultCache = new Map();
+const TF_RESULT_CACHE_LIMIT = 512; // Per expression; bounded even on very large albums.
+
+function isCacheableTitleFormat(source) {
+    const fields = String(source).match(/%[^%]*%/g) || [];
+    const allowedFields = /^(album artist|artist|album|date|title|tracknumber|discnumber|subtitle|genre|style|composer|lfm_loved|smp_loved)$/i;
+    for (let i = 0; i < fields.length; i++) {
+        if (!allowedFields.test(fields[i].slice(1, -1))) return false;
+    }
+    // An unmatched percent sign is treated conservatively too.
+    if (String(source).replace(/%[^%]*%/g, '').indexOf('%') >= 0) return false;
+    const functions = String(source).match(/\$[a-z_][a-z0-9_]*\s*\(/gi) || [];
+    const allowedFunctions = /^(if|if2|if3|ifequal|ifgreater|iflonger|stricmp|strcmp|rgb|char|upper|lower|caps|caps2|trim|replace|num|len)$/i;
+    for (let i = 0; i < functions.length; i++) {
+        const name = functions[i].slice(1).replace(/\s*\($/, '');
+        if (!allowedFunctions.test(name)) return false;
+    }
+    // Reject unrecognized dollar syntax rather than assuming it is static.
+    return String(source).replace(/\$[a-z_][a-z0-9_]*\s*\(/gi, '').indexOf('$') < 0;
+}
+
+function registerTitleFormatCache(tf, source) {
+    if (isCacheableTitleFormat(source)) {
+        titleFormatResultCache.set(tf, new Map());
+    }
+    return tf;
+}
+
+function clearTitleFormatResults() {
+    titleFormatResultCache.forEach(function (values) { values.clear(); });
+}
+
 function evalTF(tf, handle, fallback) {
     if (!handle) return fallback || '';
 
     try {
-        const v = tf.EvalWithMetadb(handle);
-
-        if (v === undefined || v === null || v === '') {
-            return fallback || '';
+        const values = titleFormatResultCache.get(tf);
+        let key = null;
+        if (values && typeof handle.RawPath === 'string' &&
+            typeof handle.SubSong === 'number' &&
+            /^file:\/\//i.test(handle.RawPath)) {
+            key = JSON.stringify([handle.RawPath, handle.SubSong]);
+            if (values.has(key)) return values.get(key) || fallback || '';
         }
 
-        return String(v);
+        const v = tf.EvalWithMetadb(handle);
+        const result = v === undefined || v === null ? '' : String(v);
+        if (values && key !== null) {
+            if (values.size >= TF_RESULT_CACHE_LIMIT) values.clear();
+            values.set(key, result);
+        }
+        return result || fallback || '';
     } catch (e) {
+        // Transient evaluation failures must be retried on the next request.
         return fallback || '';
     }
 }
@@ -926,6 +970,15 @@ P.albumTitleFormat
     )
 };
 
+Object.keys(TF).forEach(function (name) {
+    // TF.albumTitle is unused; configurable header formatting is handled below.
+    if (name !== 'albumTitle') {
+        registerTitleFormatCache(TF[name], name === 'subtitle' ?
+            P.subtitleFormat : '%' + (name === 'albumArtist' ? 'album artist' :
+                name === 'track' ? 'tracknumber' : name === 'disc' ? 'discnumber' : name) + '%');
+    }
+});
+
 
 function syncFloatingLightProperties() {
     const readClamped = function (name, fallback, min, max) {
@@ -1036,7 +1089,7 @@ function evaluateTrackTooltip(handle) {
 function reportTrackTooltipError(error) {
     if (trackTooltipErrorReported) return;
     trackTooltipErrorReported = true;
-    console.log('SMP Album Visualizer v159.8 tooltip error: ' + error);
+    console.log('SMP Album Visualizer v159.9 tooltip error: ' + error);
 }
 
 function plainTrackTooltipText(text) {
@@ -1231,23 +1284,25 @@ let fonts = {
 
 let albumTitleTF = null;
 let trackTitleTF = null;
+let compiledAlbumFormat = null;
+let compiledTrackFormat = null;
 
 function rebuildTitleFormat() {
-    invalidateTrackTooltipRows();
     const albumFormat = P.albumTitleFormat || '%album%';
     const trackFormat = P.trackTitleFormat || '%title%';
-
-    try {
-        albumTitleTF = fb.TitleFormat(albumFormat);
-    } catch (e) {
-        albumTitleTF = fb.TitleFormat('%album%');
-    }
-
-    try {
-        trackTitleTF = fb.TitleFormat(trackFormat);
-    } catch (e2) {
-        trackTitleTF = fb.TitleFormat('%title%');
-    }
+    const rebuild = function (oldTF, oldSource, source, fallback) {
+        if (oldTF && oldSource === source) return oldTF;
+        if (oldTF) titleFormatResultCache.delete(oldTF);
+        try {
+            return registerTitleFormatCache(fb.TitleFormat(source), source);
+        } catch (e) {
+            return registerTitleFormatCache(fb.TitleFormat(fallback), fallback);
+        }
+    };
+    albumTitleTF = rebuild(albumTitleTF, compiledAlbumFormat, albumFormat, '%album%');
+    trackTitleTF = rebuild(trackTitleTF, compiledTrackFormat, trackFormat, '%title%');
+    compiledAlbumFormat = albumFormat;
+    compiledTrackFormat = trackFormat;
 }
 
 // -----------------------------------------------------------------------------
@@ -1643,6 +1698,7 @@ function getNoCoverImage() {
 }
 
 function updateAlbum(handle) {
+    clearTitleFormatResults();
     invalidateTrackTooltipRows();
     nowPlaying = handle || null;
 
@@ -3092,6 +3148,14 @@ const HELP = {
                 'title format determines the secondary line. Its default is ' +
                 '%subtitle%, but any foobar2000 title-format expression may be used, ' +
                 'such as %genre%, %date%, %style% or a conditional expression.'
+        },
+        {
+            title: 'Title-format Performance',
+            text:
+                'Metadata-based headings and track text are reused between repaints. ' +
+                'Track changes and metadata notifications refresh the saved text. ' +
+                'Expressions with unrecognized fields or functions remain live. ' +
+                'No additional Property or setup is required.'
         },
         {
             title: 'Frequency Bars',
@@ -4833,6 +4897,7 @@ function on_playback_stop() {
 }
 
 function on_playback_pause(state) {
+    clearTitleFormatResults();
     debugLog('Playback PAUSE callback: state=' + state);
     trackIndicatorBlink = true;
 
@@ -4854,6 +4919,8 @@ function on_playback_pause(state) {
 }
 
 function on_metadb_changed(handleList) {
+    // Any affected album row (including a non-playing track) must refresh.
+    clearTitleFormatResults();
     invalidateTrackTooltipRows();
     window.Repaint();
     const np = fb.GetNowPlaying();
@@ -4869,6 +4936,7 @@ function on_metadb_changed(handleList) {
 }
 
 function on_script_unload() {
+    titleFormatResultCache.clear();
     if (panelDialogTimer !== null) {
         window.ClearTimeout(panelDialogTimer);
         panelDialogTimer = null;

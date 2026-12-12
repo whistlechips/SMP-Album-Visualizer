@@ -1,15 +1,17 @@
 # SMP Album Visualizer — Technical Reference
 
-**Current script version:** v159.8  
-**Versioned source:** `SMP_Album_Visualizer_v159.8.js`  
+**Current script version:** v159.9  
+**Versioned source:** `SMP_Album_Visualizer_v159.9.js`  
 **Target:** foobar2000 1.6.x (32-bit) / Spider Monkey Panel 1.6.1  
-**Documentation updated:** December 4, 2026
+**Documentation updated:** December 7, 2026
 
-This reference describes the v159.8 implementation. The JavaScript source remains authoritative. The companion [README.md](README.md) provides installation and a shorter overview.
+This reference describes the v159.9 implementation. The JavaScript source remains authoritative. The companion [README.md](README.md) provides installation and a shorter overview.
 
 ## Overview
 
 SMP Album Visualizer displays the current album using album artwork, a blurred artwork-derived background, an artist/album header, an album track list, current-track and hover indicators, optional subtitles, a track-count badge, eight simulated frequency bands, and optional background animations.
+
+Version 159.9 caches recognized metadata title-format results between repaints and compares format strings before recompiling them. Track changes and metadata notifications invalidate cached results. Dynamic or unrecognized expressions and streams continue to evaluate live. No additional settings are required.
 
 Version 159.8 fixes Track/Subtitle Ctrl + wheel resizing and preserves pending font-scale changes when switching text areas quickly. It also holds animations through asynchronous dialog requests and restores them when the panel regains focus. The independent tooltip-format expression introduced in v159.6 is retained. Tooltips use the panel-drawn renderer introduced in v159.5, keeping their background and text in the same paint cycle as the animations. There is no seekbar or elapsed-time display.
 
@@ -163,6 +165,16 @@ The source default for `BACKGROUND | Animate dark overlay` is **true**. Existing
 ## Title formatting
 
 The format Properties use foobar2000 title-format expressions. Album title, track title, subtitle and tooltip formats have distinct roles.
+
+### Runtime title-format optimization (v159.9)
+
+Recognized metadata expressions for headings, titles, subtitles and track numbers reuse evaluated strings between repaints. This reduces repeated title-format evaluations during animations and mouse activity. Resize callbacks compare the configured album and track expressions with their previously compiled values and reuse unchanged compiled objects.
+
+The cache recognizes these fields: `album artist`, `artist`, `album`, `date`, `title`, `tracknumber`, `discnumber`, `subtitle`, `genre`, `style`, `composer`, `lfm_loved`, and `smp_loved`. Recognized pure functions are `$if`, `$if2`, `$if3`, `$ifequal`, `$ifgreater`, `$iflonger`, `$stricmp`, `$strcmp`, `$rgb`, `$char`, `$upper`, `$lower`, `$caps`, `$caps2`, `$trim`, `$replace`, `$num`, and `$len`.
+
+Other fields or functions bypass result caching, preserving their existing evaluation on each paint. This includes playback-dependent fields, unknown custom tags, `$rand`, and `$get`/`$put`. Radio streams and other non-file sources also bypass the result cache. Tooltip evaluation retains its existing behavior.
+
+Cached values are cleared on album updates (including track changes and stop), pause/resume, and metadata notifications. Notifications for non-playing tracks invalidate cached text too. Each expression retains at most 512 file/subsong results; reaching the limit clears that expression's entries. Empty results preserve the caller's fallback, and failed evaluations are retried. The existing drawing, artwork, navigation and animation behavior is retained. No new Property is required.
 
 ### Track title format
 

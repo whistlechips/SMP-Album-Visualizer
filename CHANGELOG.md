@@ -1,10 +1,56 @@
 # Changelog
 
-**Current script version:** v159.8  
-**Documentation updated:** December 4, 2026  
+**Current script version:** v159.9  
+**Documentation updated:** December 12, 2026  
 **Target:** foobar2000 1.6.x (32-bit) / Spider Monkey Panel 1.6.1
 
 This file records documented project changes in reverse version order. Entries for development revisions describe the outcome of each revision, including corrections superseded by later versions. The current implementation is documented in [SMP_Album_Visualizer.md](SMP_Album_Visualizer.md); installation and an overview are in [README.md](README.md).
+
+## Documentation update — December 12, 2026
+
+- Updated the README and changelog to describe v159.9 while retaining existing controls, earlier release details and revision history.
+- Preserved the README's original screenshot link.
+- Documented title-format result caching, cache invalidation, dynamic-expression and stream bypasses, bounded memory and unchanged saved Properties.
+- Updated installation and package descriptions for v159.9.
+- Distinguished v159.9 automated checks from earlier v159.8 Windows runtime testing. Full v159.9 foobar2000/SMP runtime verification remains pending.
+- This documentation refresh does not change the script version.
+
+## v159.9 — Runtime title-format caching — December 7, 2026
+
+### Changed
+
+- Reused recognized metadata title-format results between repaints, reducing repeated evaluations for album headings, track titles, subtitles and track numbers during animations and mouse activity.
+- Included the default colored track-title expression and its loved-track heart indicators in the cacheable expressions.
+- Compared configured album-title and track-title format strings with their previously compiled values. Resize callbacks now reuse unchanged compiled objects instead of recompiling them.
+- Cleared cached results on album/track updates, stop, pause/resume and metadata notifications, including notifications affecting displayed non-playing album tracks.
+- Keyed cached results by file path and subsong so cue-sheet subsongs remain distinct.
+- Limited each cached expression to 512 results. Reaching the limit clears that expression's entries before another result is stored.
+- Removed obsolete expression-cache entries when replacing compiled album/track formats, and cleared cached results on script unload.
+
+### Preserved behavior
+
+- Expressions with unrecognized fields or functions continue through the existing live evaluation path. Playback-dependent fields, unknown custom tags and functions such as `$rand()` and `$get()`/`$put()` bypass result caching.
+- Radio streams and other non-file sources bypass the new cache, preserving changing stream metadata.
+- Empty evaluated strings retain the caller's fallback. Evaluation failures are not cached, allowing the next request to retry.
+- Tooltip evaluation and its existing hovered-row cache are unchanged.
+- Existing saved Properties, independent Artist/Album font controls, shared Track/Subtitle resizing, artwork, navigation, playback indicators and animation controls are retained.
+- No new Property, component or runtime dependency is required. The target remains foobar2000 1.6.x (32-bit) and Spider Monkey Panel 1.6.1.
+
+### Documentation and packaging
+
+- Added a Title-format Performance section to built-in Help.
+- Updated the packaged technical reference with cache behavior, recognized expressions, invalidation and limits.
+- Packaged the script, installation README, technical reference, version-specific changelog and development regression runner in the v159.9 release ZIP.
+- Node.js is required only to run the supplied development checks; it is not required by the panel.
+
+### Validation
+
+- JavaScript syntax and release ZIP integrity checks passed.
+- Mocked callback/API regression checks passed for repeated repaint requests, metadata edits, distinct subsongs, changing fallback strings, dynamic/unknown expressions, changing stream metadata, transient evaluation failures, bounded cache size, unchanged/changed format compilation and non-playing track notifications.
+- In the repeated-request check, 1,001 requests for the same cached title required one underlying title-format evaluation. This verifies cache reuse in the test harness; it is not a measured foobar2000 CPU-performance benchmark.
+- Actual v159.9 rendering and performance have not been verified inside foobar2000/SMP. Earlier v159.8 runtime results below apply to that tested version.
+- The manual regression checklist covers displayed text and colors, loved-track hearts, tooltips, scrolling and playback, current/non-playing track metadata edits, resize/font controls, dialog hold/resume, cue subsongs, custom dynamic expressions and changing radio-stream metadata.
+- Rollback uses the previous v159.8 script and the existing loading method; this release adds no Properties.
 
 ## Documentation update — December 4, 2026
 
@@ -201,4 +247,3 @@ This file records documented project changes in reverse version order. Entries f
 - Improved GDI font resource lifetime.
 
 For revisions without a detailed entry here, consult the repository history. No undocumented release details have been inferred.
-
