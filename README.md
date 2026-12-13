@@ -1,7 +1,7 @@
 # SMP Album Visualizer for foobar2000
 
-**Current script version: v159.9**  
-**Documentation updated: December 12, 2026**  
+**Current script version: v159.10**  
+**Documentation updated: December 13, 2026**  
 **Target: foobar2000 1.6.x (32-bit) / Spider Monkey Panel 1.6.1**
 
 An album-focused Spider Monkey Panel script combining album artwork, a track list, artist/album information, playback indicators, configurable metadata tooltips and optional visual effects.
@@ -9,6 +9,11 @@ An album-focused Spider Monkey Panel script combining album artwork, a track lis
 See [SMP_Album_Visualizer.md](SMP_Album_Visualizer.md) for the complete configuration reference, source defaults and implementation details.
 
 <img width="1020" height="558" alt="image" src="https://github.com/user-attachments/assets/ea2090d1-f2b6-4d1f-bcb2-765e830b961c" />
+
+## What's new in v159.10
+
+- Added focused-panel keyboard scrolling: Up/Down, Page Up/Down and Home/End. Keyboard scrolling changes only the displayed rows.
+- Updated built-in Help, controls and technical documentation; no new Properties.
 
 ## What's new in v159.9
 
@@ -71,15 +76,15 @@ The JavaScript is self-contained. Compatibility with other foobar2000/SMP versio
 ## Installation or upgrade
 
 1. Back up your current script and customized panel settings.
-2. Extract the v159.9 script release ZIP containing `SMP_Album_Visualizer_v159.9.js` (or obtain the same version under the canonical filename `SMP_Album_Visualizer.js`).
+2. Extract the v159.10 source ZIP containing `SMP_Album_Visualizer.js`.
 3. Add a Spider Monkey Panel to the foobar2000 layout if needed.
 4. Open **Configure...** by right-clicking outside the track list.
-5. Replace the entire editor contents with the v159.9 script and apply/save. If the panel loads a script file, select the extracted JS file through that existing configuration instead.
+5. Replace the entire editor contents with the v159.10 script and apply/save. If the panel loads a script file, select the extracted JS file through that existing configuration instead.
 6. Start playback to populate the album view.
 
-Existing saved Properties remain; v159.9 adds no new Properties. When upgrading from a version without the tooltip Property, that Property receives its default only when first created. A repository using `SMP_Album_Visualizer.js` as its canonical source filename can retain that name while using the v159.9 contents and declared version. Check the script header or declared version when upgrading; a matching filename alone does not establish the version.
+Existing saved Properties remain; v159.10 adds no new Properties. When upgrading from a version without the tooltip Property, that Property receives its default only when first created. A repository using `SMP_Album_Visualizer.js` as its canonical source filename can retain that name while using the v159.10 contents and declared version. Check the script header or declared version when upgrading; a matching filename alone does not establish the version.
 
-The v159.9 release ZIP includes the JavaScript, README, technical reference, version-specific changelog and a development regression runner in `tests/`. Help is built into the script. Node.js is needed only to run the development checks; it is not required by the panel. A separate documentation archive may contain Markdown files only; check its contents before installing.
+The v159.10 source ZIP includes the canonical JavaScript, README, technical reference, full changelog, provenance, license/notices and a focused keyboard regression runner in `tests/`. Help is built into the script. Node.js is needed only to run the development checks; it is not required by the panel. A separate documentation archive may contain Markdown files only; check its contents before installing.
 
 ## Configure the tooltip
 
@@ -114,6 +119,9 @@ The box wraps at up to 600 pixels and stays inside the panel. Very long text is 
 | Double-click a track | Play it. |
 | Left-click artwork | Center the playing track, subject to the centering setting. |
 | Mouse wheel | Scroll the album track list. |
+| Up / Down | Scroll up / down one track row. |
+| Page Up / Page Down | Scroll one screen with one overlapping row (minimum one row). |
+| Home / End | Show the beginning / last page of the track list. |
 | Ctrl + wheel over Artist | Adjust the Artist font scale independently. |
 | Ctrl + wheel over Album | Adjust the Album font scale independently. |
 | Ctrl + wheel over Track/Subtitle | Adjust Track and Subtitle sizing together. |
@@ -121,6 +129,16 @@ The box wraps at up to 600 pixels and stays inside the panel. Very long text is 
 | Right-click elsewhere | Open Help / Resources and panel commands. |
 | Return focus after a panel dialog | Resume held animations; if needed, left-click empty panel space. |
 | Resume animations (shown only while held) | Restore animation when focus does not return automatically. |
+
+### Keyboard navigation
+
+Click empty panel space to give the panel keyboard focus. Up/Down scroll one row, independently of `NAVIGATION | Mouse wheel rows`. Page Up/Down use `max(1, visibleRows - 1)`, retaining one overlapping row when more than one row fits. Home/End show the first/last page. Holding a key uses normal keyboard repeat. Offsets are clamped to `0..max(0, trackCount - visibleRows)` using the current layout, including after font sizing or a resize.
+
+Keyboard navigation scrolls only; it does not select tracks, change playlist focus, or start playback. Ctrl/Alt/Shift combinations and keys received during popup menus, tooltip suspension or a panel dialog hold are ignored. Empty albums and zero-sized panels do nothing. foobar2000 shortcuts may take priority before input reaches the panel; check shortcut assignments if a key does not work. Existing `grab_focus: true` is retained.
+
+An actual scroll cancels the tooltip and pending tooltip timer, clears row hit-test geometry and hover highlighting, restores the arrow cursor, and repaints. Move the pointer again to establish a new hover. Input at a list boundary does not request another repaint. Automatic current-track centering on track changes remains in effect. No new Property or runtime dependency is required.
+
+
 
 Font adjustments use 0.1 scale steps within the existing 0.5–2.0 range, subject to panel-dependent font-size limits. Subtitle text uses half the Track scale. Artist and Album retain separate saved values.
 
@@ -189,6 +207,12 @@ If no tooltip appears, check that its Property is nonblank and the hovered track
 
 ## Verification status
 
+### v159.10 keyboard validation
+
+Run `node --check SMP_Album_Visualizer.js` and `node tests/verify_keyboard.cjs` from the extracted folder. The mock-host tests exercise the source callbacks, all six keys, repeated input, boundary clamping, short/empty albums, a one-row layout, layout changes, zero-sized panels, modifiers, menu/dialog holds, tooltip timer cleanup, hover/cursor cleanup and unchanged mouse-wheel/Ctrl+wheel dispatch. They also reject playback or playlist calls from keyboard handling.
+
+Windows runtime verification of v159.10 remains pending. In foobar2000 1.6.x / SMP 1.6.1, click empty panel space and check all six keys, held Up/Down, both boundaries, short and long albums, and resizing/Track font changes. Confirm that playback and playlist selection stay unchanged, that stale tooltips disappear, and that pointer movement restores hover. Check keys while another panel or Properties/Configure has focus, shortcut conflicts, menu/dialog recovery, wheel/font sizing, artwork centering, double-click playback, metadata caching and animations. Earlier runtime results elsewhere apply to the versions explicitly named.
+
 ### v159.9 automated checks
 
 JavaScript syntax, release ZIP integrity and mocked callback/API regression checks passed. The checks cover repeated repaint requests, metadata edits, cue subsongs, changing fallback strings, dynamic/unknown expressions, changing stream metadata, transient evaluation failures, bounded cache size, unchanged/changed format compilation and metadata notifications for non-playing album rows.
@@ -219,7 +243,7 @@ These focused checks do not establish compatibility with other foobar2000/SMP ve
 - [CHANGELOG.md](CHANGELOG.md): revision history.
 - Repository `AUTHORS.md` and `THIRD_PARTY_NOTICES.md`: authorship, development provenance and third-party notices.
 
-This README describes **v159.9**. At the December 12, 2026 review, the repository source, technical reference and changelog still declared v159.8. Publish this README alongside the matching v159.9 source and updated companion documentation. The v159.9 ZIP supplied with the update includes an updated technical reference and `CHANGELOG_v159.9.md`; incorporate that revision entry into the repository's `CHANGELOG.md` while preserving its existing history. Keep the canonical source filename if desired, but synchronize the declared script version, documentation and release archive contents.
+This README describes **v159.10** and accompanies the matching canonical source, technical reference and full changelog. Keep declared script versions, documentation and archive contents synchronized. See `SOURCE_PROVENANCE.md` for the exact GitHub source snapshots used to prepare this package.
 
 ## Provenance and license
 

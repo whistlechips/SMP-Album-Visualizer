@@ -1,6 +1,6 @@
 /*
     SMP Album Visualizer - Spider Monkey Panel
-    Release version 159.9
+    Release version 159.10
 
     Target:
       foobar2000 1.6.x 32-bit
@@ -16,6 +16,7 @@
 
     Interaction:
       - Mouse wheel: scroll album tracks.
+      - Up/Down, Page Up/Down, Home/End: scroll the focused track list.
       - Hover a track: show its configurable track tooltip format.
       - Double-click a track: play it.
       - Right-click: reload / properties / edit script.
@@ -35,7 +36,7 @@ const DEBUG_LOGGING = false;
 
 window.DefineScript('SMP Album Visualizer', {
     author: 'SMP Album Visualizer Project',
-    version: '159.9',
+    version: '159.10',
     features: {
         grab_focus: true
     }
@@ -1089,7 +1090,7 @@ function evaluateTrackTooltip(handle) {
 function reportTrackTooltipError(error) {
     if (trackTooltipErrorReported) return;
     trackTooltipErrorReported = true;
-    console.log('SMP Album Visualizer v159.9 tooltip error: ' + error);
+    console.log('SMP Album Visualizer v159.10 tooltip error: ' + error);
 }
 
 function plainTrackTooltipText(text) {
@@ -3125,6 +3126,22 @@ const HELP = {
                 'normal foobar2000 track context menu.'
         },
         {
+            title: 'Keyboard Navigation',
+            text:
+                'Click empty panel space to give this panel keyboard focus. ' +
+                'Up and Down scroll one track row. Page Up and Page Down scroll ' +
+                'one screen with one overlapping row (at least one row per press). ' +
+                'Home shows the beginning; End shows the last page. Holding a key ' +
+                'uses normal keyboard repeat and stops at the list boundaries. ' +
+                'These controls scroll only; they do not select or play tracks. ' +
+                'Ctrl, Alt and Shift combinations are ignored, as is navigation ' +
+                'during panel dialog holds or popup menus. foobar2000 shortcuts ' +
+                'can take priority before a key reaches the panel; check shortcut ' +
+                'assignments if a key does not reach it. Scrolling clears hover ' +
+                'and tooltip state; move the pointer again to establish a new hover. ' +
+                'Automatic current-track centering still applies on track changes.'
+        },
+        {
             title: 'Track Tooltip Format',
             text:
                 'FORMATS | Track tooltip format controls the entire tooltip independently ' +
@@ -3999,6 +4016,41 @@ function trackAt(x, y) {
 function on_paint(gr) {
     on_paint_content(gr);
     drawTrackTooltip(gr);
+}
+
+// Keyboard input is delivered by SMP while this panel has focus. Leave modified
+// shortcuts to the host and do not navigate while a popup/dialog owns input.
+function on_key_down(vkey) {
+    if (vkey !== 0x26 && vkey !== 0x28 && vkey !== 0x21 &&
+        vkey !== 0x22 && vkey !== 0x24 && vkey !== 0x23) return;
+    if (dialogAnimationHold || popupMenuActive || trackTooltipSuspended ||
+        utils.IsKeyPressed(0x10) || utils.IsKeyPressed(0x11) ||
+        utils.IsKeyPressed(0x12)) return;
+    if (!albumTracks || albumTracks.Count === 0 ||
+        window.Width <= 0 || window.Height <= 0) return;
+
+    const L = getLayout();
+    if (L.visibleRows <= 0) return;
+    const maxOffset = Math.max(0, albumTracks.Count - L.visibleRows);
+    const pageRows = Math.max(1, L.visibleRows - 1);
+    let nextOffset = scrollOffset;
+
+    switch (vkey) {
+        case 0x26: nextOffset--; break; // Up: one row
+        case 0x28: nextOffset++; break; // Down: one row
+        case 0x21: nextOffset -= pageRows; break; // Page Up
+        case 0x22: nextOffset += pageRows; break; // Page Down
+        case 0x24: nextOffset = 0; break; // Home
+        case 0x23: nextOffset = maxOffset; break; // End
+    }
+
+    nextOffset = clamp(nextOffset, 0, maxOffset);
+    if (nextOffset === scrollOffset) return;
+    scrollOffset = nextOffset;
+    invalidateTrackTooltipRows();
+    hoveredTrack = -1;
+    window.SetCursor(IDC_ARROW);
+    window.Repaint();
 }
 
 function on_mouse_wheel(step) {
@@ -4988,3 +5040,4 @@ if (
 startFloatingLightsAnimation();
 
 updateAlbum(fb.GetNowPlaying());
+

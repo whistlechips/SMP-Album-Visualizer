@@ -1,0 +1,40 @@
+SMP Album Visualizer v159.8 - Help
+
+OVERVIEW
+Displays album artwork, a blurred artwork-derived background, album and artist information, a track list, playback indicators, a track-count badge and an eight-band simulated RTA-style animation.
+
+ARTWORK
+Left-clicking the artwork centers the currently playing track in this panel's track list. Artwork corner radius applies to the cover only. Embedded artwork is preferred; configured fallback artwork and NO COVER text are used when appropriate.
+
+TRACK LIST
+Tracks display a number, title and optional subtitle/tag line. Hovering updates the hover indicator. Hover over a track row to view information from FORMATS | Track tooltip format. Long text wraps in a tooltip drawn inside this panel; title-format color codes are omitted. The tooltip stays within the panel edges; exceptionally long text is shortened if the panel is too small to fit it. Tooltips appear after a brief hover during playback, pause or stop. Double-clicking a displayed track plays it. Right-clicking within the track list retains the normal foobar2000 track context menu.
+
+TRACK TOOLTIP FORMAT
+FORMATS | Track tooltip format controls the entire tooltip independently of the track title, subtitle format and subtitle visibility. The default shows Artist, Genre, Date and Composer when those fields are available. Use any foobar2000 title-format expression and custom tags. For example: [Artist: %artist%]$char(10)[Genre: %genre%]$char(10)[Date: %date%]$char(10)[Composer: %composer%]. $char(10) inserts a line break. Square brackets hide optional fields; empty lines and standalone missing-value markers are removed. The format is evaluated for the hovered track, not necessarily the playing track. An empty property disables tooltips; an empty result shows no tooltip. Changes take effect after Properties closes, without restarting. Compilation/evaluation errors suppress the tooltip and are logged once per format change; the saved expression is retained for correction.
+
+SUBTITLE
+When TRACK | Show subtitle/tag line is enabled, TRACK | Subtitle title format determines the secondary line. Its default is %subtitle%, but any foobar2000 title-format expression may be used, such as %genre%, %date%, %style% or a conditional expression.
+
+FREQUENCY BARS
+Eight simulated frequency bands provide an RTA-style display. Bass and mid-bass have greater apparent height/energy, while movement becomes faster toward the treble. The highest two bands can occasionally produce short transient peaks to suggest cymbal crashes. This is a visual simulation, not a true audio FFT analyzer.
+
+ANIMATION
+Frequency-bar animation can be enabled or disabled. It runs only while playback is active; pausing or stopping playback freezes the bars. The timer interval controls update frequency. Very small timer intervals update the simulation rapidly, while repainting is throttled and limited to the small EQ-bar rectangle to protect mouse/menu responsiveness. Mouse movement and ordinary panel repainting do not advance the animation.
+
+BACKGROUND
+The panel background is derived from the album artwork and can be blurred, tinted and darkened. BACKGROUND | Animate dark overlay adds a very slow, subtle breathing effect by varying the dark overlay alpha while playback is active. The configured Background dark overlay value remains unchanged. There is no panel-wide corner-radius setting and no background top/bottom gradient Property.
+
+PROPERTIES
+Properties are pseudo-categorized as ANIMATION, ARTWORK, BACKGROUND, COLORS, FONTS, FORMATS, LAYOUT, NAVIGATION, TEXT and TRACK. The current EQ/frequency timer default is 40 ms, artwork corner radius default is 0.04, and Background overlay animation is disabled by default. Hold Ctrl and rotate the mouse wheel over Artist or Album text to change that font by 0.1, or over Track or Subtitle text to change both together by 0.1. Subtitle text is sized internally at one-half of the Track scale; the shared scale range is 0.5 through 2.0.
+
+CONTEXT MENU
+Right-clicking a track retains the normal foobar2000 track menu. Right-clicking elsewhere opens the Help / Resources menu. Its first item is Help / Documentation, followed by external documentation links and panel commands including Reload, Open component folder, Panel properties and Configure.
+
+HELP / DOCUMENTATION
+This Help window is displayed by Spider Monkey Panel itself using fb.ShowPopupMessage(). No external Markdown viewer, browser or other program is required.
+
+FONT RESIZING FIX (v159.7)
+Ctrl+wheel over Track or Subtitle text no longer raises an undefined albumScale error. Artist and Album retain their existing independent controls; Track and Subtitle share the Track scale. All pending font scales are saved together after the 250 ms delay and flushed before script unload, Properties or Configure.
+
+DIALOGS AND ANIMATION
+Opening Panel properties or Configure temporarily holds panel animations while music playback continues. Animation resumes when focus returns to the panel. Saving settings may reload the script and restore animation directly. If focus is not restored, click empty panel space or choose Resume animations from the panel context menu. The command appears only while held. Pending font adjustments are saved before the dialog request.

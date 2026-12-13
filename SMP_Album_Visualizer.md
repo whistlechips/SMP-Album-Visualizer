@@ -1,15 +1,17 @@
 # SMP Album Visualizer — Technical Reference
 
-**Current script version:** v159.9  
-**Versioned source:** `SMP_Album_Visualizer_v159.9.js`  
+**Current script version:** v159.10  
+**Canonical source:** `SMP_Album_Visualizer.js` (v159.10)  
 **Target:** foobar2000 1.6.x (32-bit) / Spider Monkey Panel 1.6.1  
-**Documentation updated:** December 7, 2026
+**Documentation updated:** December 13, 2026
 
-This reference describes the v159.9 implementation. The JavaScript source remains authoritative. The companion [README.md](README.md) provides installation and a shorter overview.
+This reference describes the v159.10 implementation. The JavaScript source remains authoritative. The companion [README.md](README.md) provides installation and a shorter overview.
 
 ## Overview
 
 SMP Album Visualizer displays the current album using album artwork, a blurred artwork-derived background, an artist/album header, an album track list, current-track and hover indicators, optional subtitles, a track-count badge, eight simulated frequency bands, and optional background animations.
+
+Version 159.10 adds six-key track-list scrolling without changing track selection or playback.
 
 Version 159.9 caches recognized metadata title-format results between repaints and compares format strings before recompiling them. Track changes and metadata notifications invalidate cached results. Dynamic or unrecognized expressions and streams continue to evaluate live. No additional settings are required.
 
@@ -26,10 +28,10 @@ The script is self-contained. It does not require an external Markdown viewer fo
 1. Back up the current script and any customized panel settings.
 2. Extract the script release ZIP.
 3. Open the panel's **Configure...** command by right-clicking outside the track list.
-4. Replace the entire existing script with `SMP_Album_Visualizer_v159.8.js`, then apply/save. For a panel configured to load a file, select the extracted file through that existing configuration.
+4. Replace the entire existing script with `SMP_Album_Visualizer.js` (v159.10), then apply/save. For a panel configured to load a file, select the extracted file through that existing configuration.
 5. Start playback to populate the album display.
 
-A repository may retain the canonical filename `SMP_Album_Visualizer.js`. If the versioned source is renamed for that purpose, its contents and declared version must still be v159.8. The v159.8 script release ZIP includes the JavaScript, installation notes and standalone Help. A separate Markdown documentation archive does not replace that script release.
+A repository may retain the canonical filename `SMP_Album_Visualizer.js`. If the versioned source is renamed for that purpose, its contents and declared version must be v159.10. The v159.10 source ZIP includes the JavaScript, README, technical reference, full changelog, provenance, license/notices and keyboard regression checks. Help is built into the script. A separate Markdown documentation archive does not replace that script release.
 
 ## Interaction
 
@@ -41,6 +43,9 @@ A repository may retain the canonical filename `SMP_Album_Visualizer.js`. If the
 | Right-click a track | Open the normal foobar2000 context menu for that track. |
 | Right-click elsewhere | Open Help / Resources and panel commands. |
 | Mouse wheel | Scroll by the configured mouse-wheel row count. |
+| Up / Down | Scroll up / down one track row. |
+| Page Up / Page Down | Scroll one screen with one overlapping row (minimum one row). |
+| Home / End | Show the beginning / last page of the track list. |
 | Ctrl + mouse wheel over Artist | Adjust the Artist font scale independently by 0.1. |
 | Ctrl + mouse wheel over Album | Adjust the Album font scale independently by 0.1. |
 | Ctrl + mouse wheel over Track/Subtitle | Adjust Track and Subtitle together through the Track scale by 0.1. |
@@ -49,6 +54,14 @@ A repository may retain the canonical filename `SMP_Album_Visualizer.js`. If the
 | Resume animations (conditional panel command) | Restore animation manually while the dialog hold is active. |
 
 Font-size ceilings can limit the effective scale. Font-scale writes use a 250 ms debounce, avoiding a Property write on every wheel event. A save commits all three current scale values, so switching targets during that interval does not discard an earlier target's pending change. Pending changes are flushed before Properties/Configure requests and script unload.
+
+### Keyboard navigation
+
+Click empty panel space to give the panel keyboard focus. Up/Down scroll one row, independently of `NAVIGATION | Mouse wheel rows`. Page Up/Down use `max(1, visibleRows - 1)`, retaining one overlapping row when more than one row fits. Home/End show the first/last page. Holding a key uses normal keyboard repeat. Offsets are clamped to `0..max(0, trackCount - visibleRows)` using the current layout, including after font sizing or a resize.
+
+Keyboard navigation scrolls only; it does not select tracks, change playlist focus, or start playback. Ctrl/Alt/Shift combinations and keys received during popup menus, tooltip suspension or a panel dialog hold are ignored. Empty albums and zero-sized panels do nothing. foobar2000 shortcuts may take priority before input reaches the panel; check shortcut assignments if a key does not work. Existing `grab_focus: true` is retained.
+
+An actual scroll cancels the tooltip and pending tooltip timer, clears row hit-test geometry and hover highlighting, restores the arrow cursor, and repaints. Move the pointer again to establish a new hover. Input at a list boundary does not request another repaint. Automatic current-track centering on track changes remains in effect. No new Property or runtime dependency is required.
 
 ### Font sizing and limits
 
@@ -294,9 +307,16 @@ Right-clicking outside the track list opens the custom menu. It includes:
 - Reload, Open component folder, Panel properties... and Configure....
 - **Resume animations**, shown only while a dialog animation hold remains active.
 
-The built-in Help includes **Track Tooltip Format** and **Dialogs and Animation** sections. This reference and the updated README describe v159.8.
+The built-in Help includes **Track Tooltip Format** and **Dialogs and Animation** sections. It also includes **Keyboard Navigation**. This reference and the updated README describe v159.10.
 
 ## Validation and regression checks
+
+### v159.10 keyboard validation
+
+Run `node --check SMP_Album_Visualizer.js` and `node tests/verify_keyboard.cjs` from the extracted folder. The mock-host tests exercise the source callbacks, all six keys, repeated input, boundary clamping, short/empty albums, a one-row layout, layout changes, zero-sized panels, modifiers, menu/dialog holds, tooltip timer cleanup, hover/cursor cleanup and unchanged mouse-wheel/Ctrl+wheel dispatch. They also reject playback or playlist calls from keyboard handling.
+
+Windows runtime verification of v159.10 remains pending. In foobar2000 1.6.x / SMP 1.6.1, click empty panel space and check all six keys, held Up/Down, both boundaries, short and long albums, and resizing/Track font changes. Confirm that playback and playlist selection stay unchanged, that stale tooltips disappear, and that pointer movement restores hover. Check keys while another panel or Properties/Configure has focus, shortcut conflicts, menu/dialog recovery, wheel/font sizing, artwork centering, double-click playback, metadata caching and animations. Earlier runtime results below apply to the versions explicitly named.
+
 
 Release JavaScript syntax, ZIP integrity and mock-host regression checks passed for v159.8. Focused checks cover:
 
@@ -328,6 +348,8 @@ Suggested runtime checks:
 
 | Version | Relevant change |
 |---|---|
+| v159.10 | Up/Down, Page Up/Down and Home/End scrolling, input guards, tooltip/hover cleanup and updated Help. |
+| v159.9 | Cache recognized metadata title-format results between repaints with bounded storage and invalidation. |
 | v159.8 | Hold animations through asynchronous Properties/Configure requests, automatic focus-based resume, click/menu fallback, release cleanup and updated Help. |
 | v159.7 | Fix Track/Subtitle Ctrl + wheel crash and pending font saves across rapid target changes or unload. |
 | v159.6 | Independent `FORMATS \| Track tooltip format`, hovered-track evaluation, caching, persistent blank disable, post-dialog synchronization and Help update. |
@@ -337,7 +359,8 @@ Suggested runtime checks:
 
 ## Maintenance and provenance
 
-Keep `README.md`, `SMP_Album_Visualizer.md`, the source header, the `window.DefineScript()` version and release ZIP naming synchronized. A documentation-only correction does not require changing the script version; these files document **v159.8** and were refreshed on December 4, 2026.
+Keep `README.md`, `SMP_Album_Visualizer.md`, the source header, the `window.DefineScript()` version and release ZIP naming synchronized. A documentation-only correction does not require changing the script version; these files document **v159.10** and were refreshed on December 13, 2026.
 
 The project is an independent community script developed with assistance from OpenAI's ChatGPT. Preserve the repository's existing `AUTHORS.md`, `THIRD_PARTY_NOTICES.md`, `CHANGELOG.md` and `LICENSE` files when preparing a release. The project is licensed under the MIT License; see the repository's `LICENSE` file.
+
 

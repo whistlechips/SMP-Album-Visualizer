@@ -1,10 +1,31 @@
 # Changelog
 
-**Current script version:** v159.9  
-**Documentation updated:** December 12, 2026  
+**Current script version:** v159.10  
+**Documentation updated:** December 13, 2026  
 **Target:** foobar2000 1.6.x (32-bit) / Spider Monkey Panel 1.6.1
 
 This file records documented project changes in reverse version order. Entries for development revisions describe the outcome of each revision, including corrections superseded by later versions. The current implementation is documented in [SMP_Album_Visualizer.md](SMP_Album_Visualizer.md); installation and an overview are in [README.md](README.md).
+
+## v159.10 — Keyboard track-list scrolling — December 13, 2026
+
+### Added
+
+- Up/Down scroll one row; Page Up/Down scroll `max(1, visibleRows - 1)` rows; Home/End show the first/last page. Held keys use normal keyboard repeat.
+- Clamp offsets using current layout and track count. Ignore modified keys, menu/dialog holds, tooltip suspension, empty albums and zero-sized panels.
+- Clear stale row geometry, hover and tooltip state after an actual keyboard scroll; avoid repaint requests at boundaries.
+- Add Keyboard Navigation to built-in Help, controls tables, focus/shortcut notes and regression documentation. Correct stale installation/version references in the technical reference.
+
+### Preserved
+
+- Track selection, playlist focus, playback, automatic current-track centering, wheel scrolling, Ctrl+wheel sizing, mouse actions, metadata caching, artwork and animations retain their existing behavior.
+- Target remains foobar2000 1.6.x (32-bit) / Spider Monkey Panel 1.6.1, with no new Properties or runtime dependencies.
+- Existing screenshot, authorship, license/notices and historical changelog entries are retained.
+
+### Validation
+
+- JavaScript syntax, focused mock-host keyboard/mouse dispatch checks and ZIP integrity checks passed.
+- Actual v159.10 operation inside Windows foobar2000/SMP remains unverified; use the included manual checklist.
+- Rollback: reload the previous v159.9 script using the existing loading method. No settings migration is required.
 
 ## Documentation update — December 12, 2026
 
@@ -247,3 +268,4 @@ This file records documented project changes in reverse version order. Entries f
 - Improved GDI font resource lifetime.
 
 For revisions without a detailed entry here, consult the repository history. No undocumented release details have been inferred.
+

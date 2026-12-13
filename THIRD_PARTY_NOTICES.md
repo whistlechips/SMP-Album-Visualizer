@@ -19,3 +19,4 @@ and document it here.
 No third-party source-code license was identified in the available Album
 Visualizer project material as the basis for the current implementation.
 Update this notice if later source review identifies incorporated material.
+
