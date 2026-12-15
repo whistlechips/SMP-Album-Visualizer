@@ -597,61 +597,6 @@ function parseRGBAProperty(value, fallback) {
     return fallback;
 }
 
-// Pseudo-category headers: UI-only Properties used to visually organize
-// the standard SMP Properties dialog. They are intentionally not accessed
-// elsewhere in the script.
-// Remove legacy, un-categorized Property slots left by pre-v91 versions.
-// These names are no longer used by the script.
-const legacyProperties = [
-    'Album title format',
-    'Track title format',
-    'Current track background color',
-    'Hover background color'
-];
-
-for (let i = 0; i < legacyProperties.length; i++) {
-    window.SetProperty(
-        legacyProperties[i],
-        undefined
-    );
-}
-
-// Remove obsolete property keys from the earlier naming scheme.
-// The previous migration mistakenly created properties whose value was the
-// literal sentinel SMP_PROPERTY_MISSING. Remove those placeholders so the
-// current property declarations below can establish their normal defaults.
-function removeObsoleteProperty(name) {
-    try {
-        window.DeleteProperty(name);
-    } catch (e) {
-        // Continue startup if this SMP build does not expose DeleteProperty.
-    }
-}
-
-function removePlaceholderProperty(name) {
-    try {
-        if (String(window.GetProperty(name, '')) === '__SMP_PROPERTY_MISSING__') {
-            window.DeleteProperty(name);
-        }
-    } catch (e) {
-        // The normal property initialization below remains authoritative.
-    }
-}
-
-removeObsoleteProperty('ANIMATION | EQ / frequency bar timer interval (ms)');
-removeObsoleteProperty('ANIMATION | Enable floating lights');
-removeObsoleteProperty('ANIMATION | Number of floating lights (4-100)');
-removeObsoleteProperty('ANIMATION | Show animated frequency bars');
-removeObsoleteProperty('FONTS | Font');
-removeObsoleteProperty('TRACK | Subtitle title format');
-
-removePlaceholderProperty('ANIMATION | EQ / frequency bars timer interval (ms)');
-removePlaceholderProperty('ANIMATION | Floating lights enable');
-removePlaceholderProperty('ANIMATION | Floating lights number (4-100)');
-removePlaceholderProperty('ANIMATION | EQ / frequency bars enable');
-removePlaceholderProperty('FONTS | Track Font');
-removePlaceholderProperty('FORMATS | Subtitle title format');
-
 const TRACK_TOOLTIP_PROPERTY = 'FORMATS | Track tooltip format';
 const DEFAULT_TRACK_TOOLTIP_FORMAT =
     '[Artist: %artist%]$char(10)[Genre: %genre%]$char(10)' +
@@ -2455,27 +2400,27 @@ let frequencyBarTransient = null;
 // Height/energy weighting only. These values determine the typical
 // vertical height of each simulated frequency band.
 const frequencyBarEnergy = [
-    1.00,  // 20Ã¢â‚¬â€œ60 Hz
-    0.90,  // 60Ã¢â‚¬â€œ120 Hz
-    0.72,  // 120Ã¢â‚¬â€œ250 Hz
-    0.52,  // 250Ã¢â‚¬â€œ500 Hz
-    0.34,  // 500 HzÃ¢â‚¬â€œ1 kHz
-    0.18,  // 1Ã¢â‚¬â€œ2 kHz
-    0.075, // 2Ã¢â‚¬â€œ5 kHz
-    0.030  // 5Ã¢â‚¬â€œ20 kHz
+    1.00,  // 20ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“60 Hz
+    0.90,  // 60ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“120 Hz
+    0.72,  // 120ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“250 Hz
+    0.52,  // 250ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“500 Hz
+    0.34,  // 500 HzÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“1 kHz
+    0.18,  // 1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“2 kHz
+    0.075, // 2ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“5 kHz
+    0.030  // 5ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“20 kHz
 ];
 
 // Motion only. Lower frequencies have greater inertia and therefore move
 // more slowly; upper frequencies respond progressively faster.
 const frequencyBarMotion = [
-    { inertia: 0.965, variation: 0.28 }, // 20Ã¢â‚¬â€œ60 Hz: slow, heavy
-    { inertia: 0.945, variation: 0.30 }, // 60Ã¢â‚¬â€œ120 Hz: somewhat slower
-    { inertia: 0.915, variation: 0.34 }, // 120Ã¢â‚¬â€œ250 Hz: low-mid
-    { inertia: 0.885, variation: 0.38 }, // 250Ã¢â‚¬â€œ500 Hz: mid
-    { inertia: 0.855, variation: 0.42 }, // 500 HzÃ¢â‚¬â€œ1 kHz: more active
-    { inertia: 0.820, variation: 0.46 }, // 1Ã¢â‚¬â€œ2 kHz: quicker
-    { inertia: 0.785, variation: 0.50 }, // 2Ã¢â‚¬â€œ5 kHz: faster
-    { inertia: 0.745, variation: 0.54 }  // 5Ã¢â‚¬â€œ20 kHz: fastest
+    { inertia: 0.965, variation: 0.28 }, // 20ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“60 Hz: slow, heavy
+    { inertia: 0.945, variation: 0.30 }, // 60ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“120 Hz: somewhat slower
+    { inertia: 0.915, variation: 0.34 }, // 120ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“250 Hz: low-mid
+    { inertia: 0.885, variation: 0.38 }, // 250ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“500 Hz: mid
+    { inertia: 0.855, variation: 0.42 }, // 500 HzÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“1 kHz: more active
+    { inertia: 0.820, variation: 0.46 }, // 1ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“2 kHz: quicker
+    { inertia: 0.785, variation: 0.50 }, // 2ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“5 kHz: faster
+    { inertia: 0.745, variation: 0.54 }  // 5ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“20 kHz: fastest
 ];
 
 function initFrequencyBars() {
