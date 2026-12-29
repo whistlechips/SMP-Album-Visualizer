@@ -1,7 +1,7 @@
 # SMP Album Visualizer for foobar2000
 
-**Current script version: v159.10**  
-**Documentation updated: December 13, 2026**  
+**Current script version: v159.11**  
+**Documentation updated: December 28, 2026**  
 **Target: foobar2000 1.6.x (32-bit) / Spider Monkey Panel 1.6.1**
 
 An album-focused Spider Monkey Panel script combining album artwork, a track list, artist/album information, playback indicators, configurable metadata tooltips and optional visual effects.
@@ -9,6 +9,13 @@ An album-focused Spider Monkey Panel script combining album artwork, a track lis
 See [SMP_Album_Visualizer.md](SMP_Album_Visualizer.md) for the complete configuration reference, source defaults and implementation details.
 
 <img width="1020" height="558" alt="image" src="https://github.com/user-attachments/assets/ea2090d1-f2b6-4d1f-bcb2-765e830b961c" />
+
+## What's new in v159.11
+
+- Updated **Help / Documentation** to the same self-contained, searchable HTML dialog used in SMP_PlayControl v2.0.59.
+- Linked table of contents, case-insensitive section search, selectable text, resizable window and an automatic plain-text fallback if the HTML dialog cannot open.
+- Reused the existing animation hold and tooltip suspension while Help is modal; music continues playing and the panel's own animations resume on return according to playback state. A pre-existing Properties/Configure hold is not released by Help.
+- Preserved all current help topics, panel settings, playback and track controls. No additional HTML file or component is required.
 
 ## What's new in v159.10
 
@@ -76,15 +83,15 @@ The JavaScript is self-contained. Compatibility with other foobar2000/SMP versio
 ## Installation or upgrade
 
 1. Back up your current script and customized panel settings.
-2. Extract the v159.10 source ZIP containing `SMP_Album_Visualizer.js`.
+2. Extract the v159.11 source update ZIP containing `SMP_Album_Visualizer.js`.
 3. Add a Spider Monkey Panel to the foobar2000 layout if needed.
 4. Open **Configure...** by right-clicking outside the track list.
-5. Replace the entire editor contents with the v159.10 script and apply/save. If the panel loads a script file, select the extracted JS file through that existing configuration instead.
+5. Replace the entire editor contents with the v159.11 script and apply/save. If the panel loads a script file, select the extracted JS file through that existing configuration instead.
 6. Start playback to populate the album view.
 
-Existing saved Properties remain; v159.10 adds no new Properties. When upgrading from a version without the tooltip Property, that Property receives its default only when first created. A repository using `SMP_Album_Visualizer.js` as its canonical source filename can retain that name while using the v159.10 contents and declared version. Check the script header or declared version when upgrading; a matching filename alone does not establish the version.
+Existing saved Properties remain; v159.11 adds no new Properties. When upgrading from a version without the tooltip Property, that Property receives its default only when first created. A repository using `SMP_Album_Visualizer.js` as its canonical source filename can retain that name while using the v159.11 contents and declared version. Check the script header or declared version when upgrading; a matching filename alone does not establish the version.
 
-The v159.10 source ZIP includes the canonical JavaScript, README, technical reference, full changelog, provenance, license/notices and a focused keyboard regression runner in `tests/`. Help is built into the script. Node.js is needed only to run the development checks; it is not required by the panel. A separate documentation archive may contain Markdown files only; check its contents before installing.
+The complete v159.11 ZIP includes the canonical JavaScript, README, technical reference, changelog, standalone HELP.txt, source provenance, authorship, license, third-party notices and keyboard regression test. Apply these files over the existing repository or replace the currently loaded script. Existing screenshot links are preserved. Help is built into the script; HELP.txt is an optional offline reference. Node.js is needed only to run development checks; it is not required by the panel.
 
 ## Configure the tooltip
 
@@ -201,11 +208,16 @@ The blurred background comes from artwork. Overlay animation varies drawing alph
 
 ## Help and troubleshooting
 
-Right-click outside the track list and choose **Help / Documentation**. No external viewer is needed. The menu also offers documentation links, Reload, Open component folder, Panel properties... and Configure....
+Right-click outside the track list and choose **Help / Documentation**. Use the table of contents to jump to a topic, or search for text to filter matching sections. Clear search restores all topics. The 900 x 700 initial dialog is resizable, and text can be selected and copied. Help uses the installed Internet Explorer engine through SMP 1.6.1's `utils.ShowHtmlDialog()`; if the call fails, the plain-text guide is displayed. No external viewer or browser window is needed. The menu also offers documentation links, Reload, Open component folder, Panel properties... and Configure....
 
 If no tooltip appears, check that its Property is nonblank and the hovered track produces a nonempty result. Try the default expression, allow the brief hover delay, and ensure the panel has enough room for a tooltip. Check the foobar2000 console for reported tooltip exceptions.
 
 ## Verification status
+
+### v159.11 HTML Help validation
+
+Check the Help menu while playing, paused and stopped. Verify contents navigation, search/clear, selectable Title Formatting examples, resizing/closing, continued audio, suspension of tooltips while open, and animation recovery after closing. Recheck Properties/Configure, track hover, keyboard/wheel scrolling and double-click playback. No Windows runtime result is claimed for this revision.
+
 
 ### v159.10 keyboard validation
 
@@ -243,7 +255,7 @@ These focused checks do not establish compatibility with other foobar2000/SMP ve
 - [CHANGELOG.md](CHANGELOG.md): revision history.
 - Repository `AUTHORS.md` and `THIRD_PARTY_NOTICES.md`: authorship, development provenance and third-party notices.
 
-This README describes **v159.10** and accompanies the matching canonical source, technical reference and full changelog. Keep declared script versions, documentation and archive contents synchronized. See `SOURCE_PROVENANCE.md` for the exact GitHub source snapshots used to prepare this package.
+This README describes **v159.11** and accompanies the matching canonical source, technical reference and full changelog. Keep declared script versions, documentation and archive contents synchronized. See `SOURCE_PROVENANCE.md` for the exact GitHub source snapshots used to prepare this package.
 
 ## Provenance and license
 

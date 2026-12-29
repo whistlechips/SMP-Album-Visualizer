@@ -1,10 +1,20 @@
 # Changelog
 
-**Current script version:** v159.10  
-**Documentation updated:** December 13, 2026  
+**Current script version:** v159.11  
+**Documentation updated:** December 28, 2026  
 **Target:** foobar2000 1.6.x (32-bit) / Spider Monkey Panel 1.6.1
 
 This file records documented project changes in reverse version order. Entries for development revisions describe the outcome of each revision, including corrections superseded by later versions. The current implementation is documented in [SMP_Album_Visualizer.md](SMP_Album_Visualizer.md); installation and an overview are in [README.md](README.md).
+
+## v159.11 — Searchable HTML Help / Documentation — December 28, 2026
+
+- Reused SMP_PlayControl v2.0.59's self-contained IE-compatible HTML help renderer with linked Contents, case-insensitive search, selectable examples and a resizable dialog.
+- Retained all existing Help sections and a plain-text fallback when opening the HTML dialog fails.
+- Reused the visualizer's animation/tooltip hold during modal Help; preserve a pre-existing hold, flush pending font sizes, and resume according to playback state after the guide closes. No audio transport calls are added.
+- No new settings or changes to title formatting, track list, artwork, keyboard/mouse controls or Properties/Configure handling.
+- Updated README, technical reference and provenance; the existing screenshots and historical revision entries are retained.
+- Complete distribution includes standalone Help text, license, authorship, third-party notices and the keyboard regression test. Corrected two outdated property descriptions in Help (subtitle format category and enabled-by-default background overlay animation).
+- JavaScript syntax, complete HTML content, mock dialog/animation recovery and search/navigation checks; Windows foobar2000/SMP runtime validation remains pending.
 
 ## v159.10 — Keyboard track-list scrolling — December 13, 2026
 

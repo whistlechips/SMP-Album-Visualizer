@@ -1,15 +1,17 @@
 # SMP Album Visualizer — Technical Reference
 
-**Current script version:** v159.10  
-**Canonical source:** `SMP_Album_Visualizer.js` (v159.10)  
+**Current script version:** v159.11  
+**Canonical source:** `SMP_Album_Visualizer.js` (v159.11)  
 **Target:** foobar2000 1.6.x (32-bit) / Spider Monkey Panel 1.6.1  
-**Documentation updated:** December 13, 2026
+**Documentation updated:** December 28, 2026
 
-This reference describes the v159.10 implementation. The JavaScript source remains authoritative. The companion [README.md](README.md) provides installation and a shorter overview.
+This reference describes the v159.11 implementation. The JavaScript source remains authoritative. The companion [README.md](README.md) provides installation and a shorter overview.
 
 ## Overview
 
 SMP Album Visualizer displays the current album using album artwork, a blurred artwork-derived background, an artist/album header, an album track list, current-track and hover indicators, optional subtitles, a track-count badge, eight simulated frequency bands, and optional background animations.
+
+Version 159.11 renders built-in Help as a searchable HTML dialog, with the same renderer as SMP_PlayControl v2.0.59, a native text fallback, and a temporary hold of this panel's animations/tooltips while the guide is modal.
 
 Version 159.10 adds six-key track-list scrolling without changing track selection or playback.
 
@@ -28,10 +30,10 @@ The script is self-contained. It does not require an external Markdown viewer fo
 1. Back up the current script and any customized panel settings.
 2. Extract the script release ZIP.
 3. Open the panel's **Configure...** command by right-clicking outside the track list.
-4. Replace the entire existing script with `SMP_Album_Visualizer.js` (v159.10), then apply/save. For a panel configured to load a file, select the extracted file through that existing configuration.
+4. Replace the entire existing script with `SMP_Album_Visualizer.js` (v159.11), then apply/save. For a panel configured to load a file, select the extracted file through that existing configuration.
 5. Start playback to populate the album display.
 
-A repository may retain the canonical filename `SMP_Album_Visualizer.js`. If the versioned source is renamed for that purpose, its contents and declared version must be v159.10. The v159.10 source ZIP includes the JavaScript, README, technical reference, full changelog, provenance, license/notices and keyboard regression checks. Help is built into the script. A separate Markdown documentation archive does not replace that script release.
+A repository may retain the canonical filename `SMP_Album_Visualizer.js`. If the versioned source is renamed for that purpose, its contents and declared version must be v159.11. The complete v159.11 ZIP includes the JavaScript, README, technical reference, changelog, standalone HELP.txt, source provenance, authorship, license, third-party notices and keyboard regression test. Existing screenshot links are preserved. Help is built into the script; HELP.txt is an optional offline reference.
 
 ## Interaction
 
@@ -301,15 +303,22 @@ Audio playback is never paused or resumed by this handling. The hold applies to 
 
 Right-clicking outside the track list opens the custom menu. It includes:
 
-- **Help / Documentation**, displayed by the script through foobar2000.
+- **Help / Documentation**, a self-contained HTML dialog rendered through SMP with a plain-text fallback.
 - Spider Monkey Panel Documentation, Title Formatting Reference and Query Syntax.
 - foobar2000 Homepage, Components, Wiki and Forums.
 - Reload, Open component folder, Panel properties... and Configure....
 - **Resume animations**, shown only while a dialog animation hold remains active.
 
-The built-in Help includes **Track Tooltip Format** and **Dialogs and Animation** sections. It also includes **Keyboard Navigation**. This reference and the updated README describe v159.10.
+The built-in Help retains **Track Tooltip Format**, **Dialogs and Animation**, **Keyboard Navigation** and all other existing topics. The HTML renderer uses an escaped shared HELP object, a linked contents sidebar, case-insensitive section filtering, selectable examples and an initially 900 x 700 resizable modal dialog. It uses IE-compatible HTML/CSS/ES5 browser JavaScript, not an external HTML file or browser window. `showTextHelp()` uses the same HELP sections when the HTML call fails.
+
+When the guide is opened, the existing dialog hold stops visualizer animations, suspends the track tooltip and flushes pending font-scale changes. The modal help returns before the newly acquired hold is released. A pre-existing hold is preserved. Music playback is not paused or resumed by this mechanism. The existing native Properties/Configure handling is unchanged. This reference and the updated README describe v159.11.
 
 ## Validation and regression checks
+
+### v159.11 HTML Help validation
+
+Run `node --check SMP_Album_Visualizer.js`. In SMP, test Help during playing, paused and stopped states, contents links, case-insensitive search, Clear search, text copying, resizing, closing, animation and tooltip recovery, continued audio and unchanged Properties/Configure and track menu behavior. The HTML fallback and hold/resume are suitable for mock-host verification; actual Windows runtime testing remains necessary.
+
 
 ### v159.10 keyboard validation
 
@@ -348,6 +357,7 @@ Suggested runtime checks:
 
 | Version | Relevant change |
 |---|---|
+| v159.11 | Searchable embedded HTML Help with plain-text fallback, modal animation/tooltip hold, and updated documentation. |
 | v159.10 | Up/Down, Page Up/Down and Home/End scrolling, input guards, tooltip/hover cleanup and updated Help. |
 | v159.9 | Cache recognized metadata title-format results between repaints with bounded storage and invalidation. |
 | v159.8 | Hold animations through asynchronous Properties/Configure requests, automatic focus-based resume, click/menu fallback, release cleanup and updated Help. |
@@ -359,7 +369,7 @@ Suggested runtime checks:
 
 ## Maintenance and provenance
 
-Keep `README.md`, `SMP_Album_Visualizer.md`, the source header, the `window.DefineScript()` version and release ZIP naming synchronized. A documentation-only correction does not require changing the script version; these files document **v159.10** and were refreshed on December 13, 2026.
+Keep `README.md`, `SMP_Album_Visualizer.md`, the source header, the `window.DefineScript()` version and release ZIP naming synchronized. A documentation-only correction does not require changing the script version; these files document **v159.11** and were refreshed on December 28, 2026.
 
 The project is an independent community script developed with assistance from OpenAI's ChatGPT. Preserve the repository's existing `AUTHORS.md`, `THIRD_PARTY_NOTICES.md`, `CHANGELOG.md` and `LICENSE` files when preparing a release. The project is licensed under the MIT License; see the repository's `LICENSE` file.
 
